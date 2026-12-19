@@ -1,0 +1,311 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pemutar Musik Suara</title>
+<style>
+  :root { --bg:#121212; --card:#1e1e1e; --fg:#f2f2f2; --muted:#9a9a9a; --accent:#1db954; }
+  * { box-sizing:border-box; }
+  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--fg); padding:16px; max-width:480px; margin-inline:auto; }
+  h1 { font-size:1.3rem; margin:8px 0 16px; }
+  .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px; }
+  button { font-size:1rem; border:0; border-radius:12px; padding:14px; background:#2d2d2d; color:var(--fg); }
+  button.primary { background:var(--accent); color:#000; font-weight:600; }
+  button.listening { background:#e53935; color:#fff; }
+  .row { display:flex; gap:8px; }
+  .row button { flex:1; }
+  select { width:100%; padding:12px; border-radius:10px; background:#2d2d2d; color:var(--fg); border:0; font-size:1rem; }
+  #now { font-size:1.05rem; min-height:1.4em; }
+  #log { font-size:.85rem; color:var(--muted); max-height:160px; overflow:auto; white-space:pre-wrap; }
+  .hint { font-size:.8rem; color:var(--muted); line-height:1.5; }
+  .hidden { display:none; }
+</style>
+</head>
+<body>
+<h1>🎧 Pemutar Musik Suara</h1>
+
+<!-- Layar login -->
+<div id="loginView" class="card">
+  <p>Hubungkan akun Spotify Premium kamu dulu.</p>
+  <button class="primary" id="loginBtn" style="width:100%">Login Spotify</button>
+  <p class="hint">Buka aplikasi Spotify di HP kamu dan putar satu lagu sebentar supaya perangkatnya aktif.</p>
+</div>
+
+<!-- Layar utama -->
+<div id="appView" class="hidden">
+  <div class="card">
+    <div id="now">Belum ada lagu</div>
+  </div>
+
+  <div class="card">
+    <div class="row">
+      <button id="prevBtn">⏮</button>
+      <button id="playBtn" class="primary">▶ / ⏸</button>
+      <button id="nextBtn">⏭</button>
+    </div>
+  </div>
+
+  <div class="card">
+    <button id="micBtn" class="primary" style="width:100%">🎤 Mulai Mendengarkan</button>
+    <p></p>
+    <select id="langSel">
+      <option value="id-ID">Bahasa Indonesia</option>
+      <option value="en-US">English (US)</option>
+      <option value="en-GB">English (UK)</option>
+      <option value="ja-JP">日本語</option>
+      <option value="ko-KR">한국어</option>
+      <option value="ar-SA">العربية</option>
+      <option value="es-ES">Español</option>
+      <option value="fr-FR">Français</option>
+      <option value="de-DE">Deutsch</option>
+      <option value="pt-BR">Português</option>
+      <option value="hi-IN">हिन्दी</option>
+    </select>
+    <p class="hint">
+      Perintah yang dikenali (Indonesia / Inggris):<br>
+      • "putar" / "play" → lanjut<br>
+      • "jeda" / "pause" / "berhenti"<br>
+      • "ganti" / "next" / "lanjut lagu"<br>
+      • "sebelumnya" / "back"<br>
+      • "putar [judul atau artis]" → cari dan putar langsung<br>
+      • "antri [judul]" → masuk antrean<br>
+      • "volume 50"
+    </p>
+  </div>
+
+  <div class="card"><div id="log">Log perintah akan muncul di sini.</div></div>
+  <button id="logoutBtn" style="width:100%">Keluar</button>
+</div>
+
+<script>
+// =============== PENGATURAN: ganti baris ini ===============
+const CLIENT_ID = "d14e83c0659040518cd05c98495b565c";
+// =============================================================
+
+const REDIRECT_URI = window.location.origin + window.location.pathname;
+const SCOPES = "user-modify-playback-state user-read-playback-state user-read-currently-playing";
+const $ = (id) => document.getElementById(id);
+
+function log(msg) {
+  const el = $("log");
+  el.textContent = new Date().toLocaleTimeString() + "  " + msg + "\n" + el.textContent;
+}
+
+// ---------- Login (PKCE, tanpa Client Secret) ----------
+function randomString(len) {
+  const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  const arr = crypto.getRandomValues(new Uint8Array(len));
+  return Array.from(arr, (x) => chars[x % chars.length]).join("");
+}
+function base64url(buf) {
+  return btoa(String.fromCharCode(...new Uint8Array(buf)))
+    .replace(/=/g, "").replace(/\+/g, "-").replace(/\//g, "_");
+}
+async function login() {
+  const verifier = randomString(64);
+  localStorage.setItem("verifier", verifier);
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier));
+  const params = new URLSearchParams({
+    client_id: CLIENT_ID,
+    response_type: "code",
+    redirect_uri: REDIRECT_URI,
+    scope: SCOPES,
+    code_challenge_method: "S256",
+    code_challenge: base64url(hash),
+  });
+  window.location.href = "https://accounts.spotify.com/authorize?" + params;
+}
+async function fetchToken(body) {
+  const res = await fetch("https://accounts.spotify.com/api/token", {
+    method: "POST",
+    headers: { "Content-Type": "application/x-www-form-urlencoded" },
+    body: new URLSearchParams({ client_id: CLIENT_ID, ...body }),
+  });
+  const data = await res.json();
+  if (!data.access_token) throw new Error(data.error_description || "Gagal login");
+  localStorage.setItem("access_token", data.access_token);
+  if (data.refresh_token) localStorage.setItem("refresh_token", data.refresh_token);
+  localStorage.setItem("expires_at", Date.now() + data.expires_in * 1000 - 60000);
+}
+async function getToken() {
+  if (Date.now() > Number(localStorage.getItem("expires_at") || 0)) {
+    await fetchToken({ grant_type: "refresh_token", refresh_token: localStorage.getItem("refresh_token") });
+  }
+  return localStorage.getItem("access_token");
+}
+function logout() {
+  localStorage.clear();
+  window.location.href = REDIRECT_URI;
+}
+
+// ---------- Panggilan ke Spotify ----------
+async function api(method, path, body) {
+  const token = await getToken();
+  const res = await fetch("https://api.spotify.com/v1" + path, {
+    method,
+    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  const data = text ? JSON.parse(text) : {};
+  if (!res.ok) {
+    const err = new Error((data.error && data.error.message) || "Error " + res.status);
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+// Pastikan ada perangkat aktif (aplikasi Spotify di HP harus terbuka)
+async function ensureDevice() {
+  const { devices } = await api("GET", "/me/player/devices");
+  if (!devices.length) throw new Error("Buka aplikasi Spotify di HP dulu, lalu coba lagi.");
+  if (!devices.some((d) => d.is_active)) {
+    await api("PUT", "/me/player", { device_ids: [devices[0].id], play: false });
+  }
+}
+async function player(method, path, body) {
+  try {
+    return await api(method, path, body);
+  } catch (e) {
+    if (e.status === 404) {
+      await ensureDevice();
+      return await api(method, path, body);
+    }
+    throw e;
+  }
+}
+
+// ---------- Aksi musik ----------
+const actions = {
+  resume: () => player("PUT", "/me/player/play"),
+  pause: () => player("PUT", "/me/player/pause"),
+  next: () => player("POST", "/me/player/next"),
+  prev: () => player("POST", "/me/player/previous"),
+  volume: (n) => player("PUT", "/me/player/volume?volume_percent=" + Math.max(0, Math.min(100, n))),
+  async playQuery(q) {
+    const r = await api("GET", "/search?type=track&limit=1&q=" + encodeURIComponent(q));
+    const t = r.tracks.items[0];
+    if (!t) throw new Error('Lagu "' + q + '" tidak ditemukan');
+    await player("PUT", "/me/player/play", { uris: [t.uri] });
+    return t.name + " - " + t.artists[0].name;
+  },
+  async queueQuery(q) {
+    const r = await api("GET", "/search?type=track&limit=1&q=" + encodeURIComponent(q));
+    const t = r.tracks.items[0];
+    if (!t) throw new Error('Lagu "' + q + '" tidak ditemukan');
+    await player("POST", "/me/player/queue?uri=" + encodeURIComponent(t.uri));
+    return t.name + " - " + t.artists[0].name;
+  },
+};
+
+async function togglePlay() {
+  const s = await api("GET", "/me/player").catch(() => null);
+  if (s && s.is_playing) await actions.pause();
+  else await actions.resume();
+}
+
+async function refreshNow() {
+  try {
+    const s = await api("GET", "/me/player/currently-playing");
+    $("now").textContent = s && s.item
+      ? (s.is_playing ? "▶ " : "⏸ ") + s.item.name + " - " + s.item.artists[0].name
+      : "Belum ada lagu";
+  } catch (e) { /* abaikan */ }
+}
+
+// ---------- Memahami perintah suara ----------
+async function handleCommand(raw) {
+  const text = raw.toLowerCase().trim();
+  log('🎤 "' + raw + '"');
+  try {
+    let m;
+    if ((m = text.match(/^(?:putar|play|setel|mainkan|pasang)\s+(.+)/))) {
+      log("▶ " + (await actions.playQuery(m[1])));
+    } else if ((m = text.match(/^(?:antri|antre|queue|add)\s+(.+)/))) {
+      log("➕ " + (await actions.queueQuery(m[1])));
+    } else if ((m = text.match(/volume\s+(\d{1,3})/))) {
+      await actions.volume(Number(m[1]));
+      log("🔊 Volume " + m[1]);
+    } else if (/\b(pause|stop|berhenti|jeda|diam|hentikan)\b/.test(text)) {
+      await actions.pause(); log("⏸ Jeda");
+    } else if (/\b(next|skip|ganti|selanjutnya|berikutnya|lanjut lagu)\b/.test(text)) {
+      await actions.next(); log("⏭ Lagu berikutnya");
+    } else if (/\b(previous|back|sebelumnya|kembali|balik)\b/.test(text)) {
+      await actions.prev(); log("⏮ Lagu sebelumnya");
+    } else if (/\b(putar|play|lanjut|lanjutkan|mulai|resume)\b/.test(text)) {
+      await actions.resume(); log("▶ Lanjut");
+    } else {
+      log("❓ Perintah belum dikenali");
+    }
+    setTimeout(refreshNow, 800);
+  } catch (e) {
+    log("⚠ " + e.message);
+  }
+}
+
+// ---------- Mikrofon / pengenalan suara ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let rec = null, listening = false;
+
+function startListening() {
+  if (!SR) { log("⚠ Browser ini tidak mendukung pengenalan suara. Pakai Chrome."); return; }
+  rec = new SR();
+  rec.lang = $("langSel").value;
+  rec.continuous = true;
+  rec.interimResults = false;
+  rec.onresult = (e) => handleCommand(e.results[e.results.length - 1][0].transcript);
+  rec.onerror = (e) => log("⚠ Mic: " + e.error);
+  rec.onend = () => { if (listening) { try { rec.start(); } catch (_) {} } };
+  rec.start();
+  listening = true;
+  $("micBtn").textContent = "🔴 Mendengarkan... (ketuk untuk stop)";
+  $("micBtn").classList.add("listening");
+}
+function stopListening() {
+  listening = false;
+  if (rec) rec.stop();
+  $("micBtn").textContent = "🎤 Mulai Mendengarkan";
+  $("micBtn").classList.remove("listening");
+}
+
+// ---------- Mulai ----------
+async function init() {
+  $("loginBtn").onclick = login;
+  $("logoutBtn").onclick = logout;
+  $("prevBtn").onclick = () => actions.prev().then(() => setTimeout(refreshNow, 800)).catch((e) => log("⚠ " + e.message));
+  $("nextBtn").onclick = () => actions.next().then(() => setTimeout(refreshNow, 800)).catch((e) => log("⚠ " + e.message));
+  $("playBtn").onclick = () => togglePlay().then(() => setTimeout(refreshNow, 800)).catch((e) => log("⚠ " + e.message));
+  $("micBtn").onclick = () => (listening ? stopListening() : startListening());
+  $("langSel").onchange = () => { if (listening) { stopListening(); startListening(); } };
+
+  if (CLIENT_ID === "ISI_CLIENT_ID_KAMU") {
+    $("loginView").innerHTML = "<p>Isi dulu <b>CLIENT_ID</b> di file index.html.</p>";
+    return;
+  }
+
+  const code = new URLSearchParams(window.location.search).get("code");
+  if (code) {
+    try {
+      await fetchToken({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: REDIRECT_URI,
+        code_verifier: localStorage.getItem("verifier"),
+      });
+    } catch (e) { alert(e.message); }
+    window.history.replaceState({}, "", REDIRECT_URI);
+  }
+
+  if (localStorage.getItem("access_token")) {
+    $("loginView").classList.add("hidden");
+    $("appView").classList.remove("hidden");
+    refreshNow();
+    setInterval(refreshNow, 5000);
+  }
+}
+init();
+</script>
+</body>
+</html>
