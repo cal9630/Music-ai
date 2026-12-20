@@ -70,7 +70,8 @@
       • "sebelumnya" / "back"<br>
       • "putar [judul atau artis]" → cari dan putar langsung<br>
       • "antri [judul]" → masuk antrean<br>
-      • "volume 50"
+      • "volume 50"<br>
+      • Atau bebas (pakai AI): "putar yang santai buat belajar"
     </p>
   </div>
 
@@ -81,6 +82,7 @@
 <script>
 // =============== PENGATURAN: ganti baris ini ===============
 const CLIENT_ID = "d14e83c0659040518cd05c98495b565c";
+const AI_URL = "https://musik-ai.projecttt9630.workers.dev";
 // =============================================================
 
 const REDIRECT_URI = window.location.origin + window.location.pathname;
@@ -148,7 +150,8 @@ async function api(method, path, body) {
     body: body ? JSON.stringify(body) : undefined,
   });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : {};
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch (_) { data = {}; } // balasan bukan JSON dianggap sukses kosong
   if (!res.ok) {
     const err = new Error((data.error && data.error.message) || "Error " + res.status);
     err.status = res.status;
@@ -216,9 +219,73 @@ async function refreshNow() {
 }
 
 // ---------- Memahami perintah suara ----------
+// Perintah satu kata langsung dijalankan (cepat). Selain itu dikirim ke AI.
+const SIMPLE = {
+  pause: /^(pause|stop|jeda|berhenti|hentikan|diam)$/,
+  next: /^(next|skip|ganti|selanjutnya|berikutnya)$/,
+  prev: /^(previous|back|sebelumnya|kembali|balik)$/,
+  resume: /^(play|putar|lanjut|lanjutkan|mulai|resume)$/,
+};
+
+async function playSmart(cmd) {
+  if (cmd.type === "playlist") {
+    try {
+      const r = await api("GET", "/search?type=playlist&limit=5&q=" + encodeURIComponent(cmd.query));
+      const p = ((r.playlists && r.playlists.items) || []).filter(Boolean)[0];
+      if (p) {
+        await player("PUT", "/me/player/play", { context_uri: p.uri });
+        return "Playlist: " + p.name;
+      }
+    } catch (e) { /* kalau gagal, cari sebagai lagu */ }
+  }
+  return await actions.playQuery(cmd.query);
+}
+
+async function handleWithAI(raw) {
+  let cmd;
+  try {
+    const res = await fetch(AI_URL, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ text: raw, lang: $("langSel").value }),
+    });
+    if (!res.ok) throw new Error("AI " + res.status);
+    cmd = await res.json();
+  } catch (e) {
+    log("⚠ AI tidak terjangkau, pakai perintah dasar");
+    return handleCommandBasic(raw);
+  }
+  switch (cmd.action) {
+    case "play": log("🤖▶ " + (await playSmart(cmd))); break;
+    case "queue": log("🤖➕ " + (await actions.queueQuery(cmd.query))); break;
+    case "pause": await actions.pause(); log("🤖⏸ Jeda"); break;
+    case "resume": await actions.resume(); log("🤖▶ Lanjut"); break;
+    case "next": await actions.next(); log("🤖⏭ Lagu berikutnya"); break;
+    case "previous": await actions.prev(); log("🤖⏮ Lagu sebelumnya"); break;
+    case "volume": await actions.volume(cmd.volume); log("🤖🔊 Volume " + cmd.volume); break;
+    default: log("🤖❓ Belum paham maksudnya");
+  }
+}
+
 async function handleCommand(raw) {
-  const text = raw.toLowerCase().trim();
+  const text = raw.toLowerCase().trim().replace(/[.!?,]/g, "");
   log('🎤 "' + raw + '"');
+  try {
+    if (SIMPLE.pause.test(text)) { await actions.pause(); log("⏸ Jeda"); }
+    else if (SIMPLE.next.test(text)) { await actions.next(); log("⏭ Lagu berikutnya"); }
+    else if (SIMPLE.prev.test(text)) { await actions.prev(); log("⏮ Lagu sebelumnya"); }
+    else if (SIMPLE.resume.test(text)) { await actions.resume(); log("▶ Lanjut"); }
+    else if (AI_URL) { await handleWithAI(raw); }
+    else { return handleCommandBasic(raw); }
+    setTimeout(refreshNow, 800);
+  } catch (e) {
+    log("⚠ " + e.message);
+  }
+}
+
+// Cadangan tanpa AI (perintah berpola tetap)
+async function handleCommandBasic(raw) {
+  const text = raw.toLowerCase().trim();
   try {
     let m;
     if ((m = text.match(/^(?:putar|play|setel|mainkan|pasang)\s+(.+)/))) {
@@ -249,7 +316,43 @@ async function handleCommand(raw) {
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
 let rec = null, listening = false;
 
-function startListening() {
+// Di dalam aplikasi APK (Capacitor), WebView tidak punya Web Speech API,
+// jadi dipakai plugin pengenal suara bawaan Android.
+const NativeSR = (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform())
+  ? ((window.Capacitor.Plugins && window.Capacitor.Plugins.SpeechRecognition) || null)
+  : null;
+let nativeToken = 0;
+
+function setMicUI(on) {
+  $("micBtn").textContent = on ? "🔴 Mendengarkan... (ketuk untuk stop)" : "🎤 Mulai Mendengarkan";
+  $("micBtn").classList.toggle("listening", on);
+}
+
+async function nativeLoop(token) {
+  while (listening && token === nativeToken) {
+    try {
+      const r = await NativeSR.start({ language: $("langSel").value, maxResults: 1, partialResults: false, popup: false });
+      const t = r && r.matches && r.matches[0];
+      if (t && listening && token === nativeToken) handleCommand(t);
+    } catch (e) {
+      // tidak ada suara / timeout: jeda sebentar lalu dengarkan lagi
+      await new Promise((res) => setTimeout(res, 500));
+    }
+  }
+}
+
+async function startListening() {
+  if (NativeSR) {
+    try {
+      const p = await NativeSR.requestPermissions();
+      if (p.speechRecognition !== "granted") { log("⚠ Izin mikrofon belum diberikan"); return; }
+    } catch (e) { log("⚠ Izin mic: " + e.message); return; }
+    listening = true;
+    nativeToken++;
+    setMicUI(true);
+    nativeLoop(nativeToken);
+    return;
+  }
   if (!SR) { log("⚠ Browser ini tidak mendukung pengenalan suara. Pakai Chrome."); return; }
   rec = new SR();
   rec.lang = $("langSel").value;
@@ -260,14 +363,14 @@ function startListening() {
   rec.onend = () => { if (listening) { try { rec.start(); } catch (_) {} } };
   rec.start();
   listening = true;
-  $("micBtn").textContent = "🔴 Mendengarkan... (ketuk untuk stop)";
-  $("micBtn").classList.add("listening");
+  setMicUI(true);
 }
 function stopListening() {
   listening = false;
+  nativeToken++;
+  if (NativeSR) NativeSR.stop().catch(() => {});
   if (rec) rec.stop();
-  $("micBtn").textContent = "🎤 Mulai Mendengarkan";
-  $("micBtn").classList.remove("listening");
+  setMicUI(false);
 }
 
 // ---------- Mulai ----------

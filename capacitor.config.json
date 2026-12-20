@@ -1,0 +1,10 @@
+{
+  "appId": "com.cal9630.musiksuara",
+  "appName": "Musik Suara",
+  "webDir": "www",
+  "server": {
+    "url": "https://cal9630.github.io/Music-ai/",
+    "androidScheme": "https",
+    "allowNavigation": ["accounts.spotify.com", "*.spotify.com"]
+  }
+}
