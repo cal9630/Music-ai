@@ -15,7 +15,8 @@
   button.listening { background:#e53935; color:#fff; }
   .row { display:flex; gap:8px; }
   .row button { flex:1; }
-  select { width:100%; padding:12px; border-radius:10px; background:#2d2d2d; color:var(--fg); border:0; font-size:1rem; }
+  select, input[type=text] { width:100%; padding:12px; border-radius:10px; background:#2d2d2d; color:var(--fg); border:0; font-size:1rem; }
+  button.on { background:#e53935; color:#fff; }
   #now { font-size:1.05rem; min-height:1.4em; }
   #log { font-size:.85rem; color:var(--muted); max-height:160px; overflow:auto; white-space:pre-wrap; }
   .hint { font-size:.8rem; color:var(--muted); line-height:1.5; }
@@ -73,6 +74,18 @@
       • "volume 50"<br>
       • Atau bebas (pakai AI): "putar yang santai buat belajar"
     </p>
+  </div>
+
+  <!-- Hanya tampil di dalam aplikasi APK -->
+  <div class="card hidden" id="bgCard">
+    <button id="bgBtn" class="primary" style="width:100%">🎧 Aktifkan Mode Latar Belakang</button>
+    <p></p>
+    <input id="wakeInput" type="text" value="cal" autocomplete="off" autocapitalize="none" aria-label="Kata pemicu">
+    <p class="hint">
+      Kata pemicu di atas. Layar boleh mati. Ucapkan misalnya "Cal, putar yang santai" atau "Cal, ganti".<br>
+      Selama aktif ada notifikasi "Cal sedang mendengarkan". Ketuk <b>Berhenti</b> di notifikasi atau tombol ini untuk menghentikan.
+    </p>
+    <button id="batBtn" style="width:100%">🔋 Pengaturan baterai (supaya tidak dimatikan sistem)</button>
   </div>
 
   <div class="card"><div id="log">Log perintah akan muncul di sini.</div></div>
@@ -373,6 +386,97 @@ function stopListening() {
   setMicUI(false);
 }
 
+// ---------- Mode latar belakang (hanya di APK) ----------
+const VoiceSvc = (() => {
+  try {
+    if (window.Capacitor && typeof window.Capacitor.isNativePlatform === "function" && window.Capacitor.isNativePlatform()) {
+      return typeof window.Capacitor.registerPlugin === "function"
+        ? window.Capacitor.registerPlugin("VoiceService")
+        : ((window.Capacitor.Plugins && window.Capacitor.Plugins.VoiceService) || null);
+    }
+  } catch (_) {}
+  return null;
+})();
+
+function setBgUI(on) {
+  $("bgBtn").textContent = on ? "⏹ Matikan Mode Latar Belakang" : "🎧 Aktifkan Mode Latar Belakang";
+  $("bgBtn").classList.toggle("on", on);
+  $("bgBtn").classList.toggle("primary", !on);
+}
+
+// Layanan native ikut memperbarui token Spotify; ambil yang terbaru supaya halaman tidak ketinggalan.
+async function syncTokensFromNative() {
+  if (!VoiceSvc) return;
+  try {
+    const t = await VoiceSvc.getTokens();
+    const ne = Number(t.expiresAt || 0);
+    if (t.accessToken && ne > Number(localStorage.getItem("expires_at") || 0)) {
+      localStorage.setItem("access_token", t.accessToken);
+      if (t.refreshToken) localStorage.setItem("refresh_token", t.refreshToken);
+      localStorage.setItem("expires_at", String(ne));
+    }
+  } catch (_) {}
+}
+
+async function startBackground() {
+  if (listening) stopListening(); // mikrofon di halaman dimatikan, diambil alih layanan
+  if (NativeSR) {
+    const p = await NativeSR.requestPermissions();
+    if (p.speechRecognition !== "granted") throw new Error("Izin mikrofon belum diberikan");
+  }
+  await VoiceSvc.requestNotificationPermission();
+  const token = await getToken();
+  const wake = ($("wakeInput").value || "cal").trim().toLowerCase() || "cal";
+  try { localStorage.setItem("wake_word", wake); } catch (_) {}
+  await VoiceSvc.start({
+    clientId: CLIENT_ID,
+    accessToken: token,
+    refreshToken: localStorage.getItem("refresh_token") || "",
+    expiresAt: String(localStorage.getItem("expires_at") || "0"),
+    aiUrl: AI_URL,
+    lang: $("langSel").value,
+    wakeWord: wake,
+  });
+}
+
+async function initBackground() {
+  if (!VoiceSvc) return;
+  let st;
+  try {
+    st = await VoiceSvc.status(); // gagal kalau APK lama belum punya layanan ini
+  } catch (_) {
+    return;
+  }
+  $("bgCard").classList.remove("hidden");
+  try { $("wakeInput").value = localStorage.getItem("wake_word") || "cal"; } catch (_) {}
+  setBgUI(!!st.running);
+  await syncTokensFromNative();
+
+  $("bgBtn").onclick = async () => {
+    try {
+      const cur = await VoiceSvc.status();
+      if (cur.running) {
+        await VoiceSvc.stop();
+        setBgUI(false);
+        log("⏹ Mode latar belakang dimatikan");
+      } else {
+        await startBackground();
+        setBgUI(true);
+        log('🎧 Mode latar belakang aktif. Ucapkan "' + ($("wakeInput").value || "cal") + '" lalu perintahmu');
+      }
+    } catch (e) {
+      log("⚠ " + (e && e.message ? e.message : e));
+    }
+  };
+  $("batBtn").onclick = () => VoiceSvc.openBatterySettings().catch((e) => log("⚠ " + e.message));
+  document.addEventListener("visibilitychange", async () => {
+    if (document.visibilityState === "visible") {
+      await syncTokensFromNative();
+      try { setBgUI(!!(await VoiceSvc.status()).running); } catch (_) {}
+    }
+  });
+}
+
 // ---------- Mulai ----------
 async function init() {
   $("loginBtn").onclick = login;
@@ -406,6 +510,7 @@ async function init() {
     $("appView").classList.remove("hidden");
     refreshNow();
     setInterval(refreshNow, 5000);
+    initBackground();
   }
 }
 init();
