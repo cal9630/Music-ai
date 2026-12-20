@@ -1,0 +1,12 @@
+{
+  "name": "musik-suara",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Pembungkus APK untuk Pemutar Musik Suara",
+  "dependencies": {
+    "@capacitor-community/speech-recognition": "^9.0.0",
+    "@capacitor/android": "^9.2.0",
+    "@capacitor/cli": "^9.2.0",
+    "@capacitor/core": "^9.2.0"
+  }
+}
