@@ -7,6 +7,14 @@ import android.app.PendingIntent;
 import android.app.Service;
 import android.content.Intent;
 import android.content.pm.ServiceInfo;
+import android.content.res.AssetManager;
+import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioFormat;
+import android.media.AudioManager;
+import android.media.AudioRecord;
+import android.media.MediaRecorder;
+import android.media.ToneGenerator;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
@@ -18,6 +26,12 @@ import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
 import androidx.core.app.NotificationCompat;
+import java.io.File;
+import java.io.FileNotFoundException;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
@@ -25,10 +39,22 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.vosk.LibVosk;
+import org.vosk.LogLevel;
+import org.vosk.Model;
+import org.vosk.Recognizer;
 
 /**
- * Layanan latar belakang: mendengarkan terus lewat mikrofon (boleh layar mati),
- * dan hanya menjalankan perintah yang diawali kata pemicu (default "cal").
+ * Layanan latar belakang.
+ *
+ * Mode utama: mikrofon dibaca terus (AudioRecord) oleh pendeteksi kata pemicu offline (Vosk).
+ * Cara ini tidak meminta audio focus dan tidak memicu bunyi "tit", jadi musik tidak terganggu.
+ * Begitu kata pemicu terdengar: musik diredam, terdengar "ting", lalu pengenal suara Android
+ * dipakai SEKALI untuk menangkap perintah, kemudian kembali menunggu kata pemicu.
+ *
+ * Mode cadangan (kalau model gagal dimuat): pengenal suara Android berjalan terus-menerus.
  */
 public class VoiceService extends Service {
     public static volatile boolean running = false;
@@ -37,6 +63,15 @@ public class VoiceService extends Service {
     private static final String CHANNEL = "voice_listen";
     private static final int NOTIF_ID = 4711;
     private static final long AWAKE_MS = 8000L;
+    private static final long COMMAND_TIMEOUT_MS = 9000L;
+    private static final int SAMPLE_RATE = 16000;
+    private static final String MODEL_ASSET_DIR = "model";
+    private static final String MODEL_DIR_NAME = "vosk-model-small-en-us-0.15";
+
+    private static final int ST_STOPPED = 0;
+    private static final int ST_WAKE = 1;
+    private static final int ST_COMMAND = 2;
+    private static final int ST_LEGACY = 3;
 
     private static final Set<String> FILLERS = new HashSet<>(
             Arrays.asList("halo", "hai", "hey", "hei", "hi", "ok", "oke", "okay"));
@@ -45,14 +80,32 @@ public class VoiceService extends Service {
     private final ExecutorService exec = Executors.newSingleThreadExecutor();
     private final Set<String> wakeSet = new HashSet<>();
 
+    private volatile int state = ST_STOPPED;
+    private volatile boolean wakeStop = false;
+    private volatile boolean wakeFailed = false;
+    private boolean legacy = false;
+
+    private Thread wakeThread;
+    private Model voskModel;
     private SpeechRecognizer rec;
+    private AudioFocusRequest focusReq;
     private PowerManager.WakeLock wakeLock;
     private CommandRouter router;
     private String lang = "id-ID";
     private String wakeLabel = "cal";
     private long awakeUntil = 0L;
 
-    private final Runnable startRunnable = this::startListen;
+    private final Runnable legacyStart = this::startLegacyListen;
+    private final Runnable beginRecognizer = this::beginCommandRecognizer;
+    private final Runnable commandTimeout = () -> {
+        if (state == ST_COMMAND) {
+            try {
+                if (rec != null) rec.cancel();
+            } catch (Exception ignored) {
+            }
+            backToWake();
+        }
+    };
 
     @Override
     public IBinder onBind(Intent intent) {
@@ -75,7 +128,7 @@ public class VoiceService extends Service {
         }
 
         readConfig();
-        Notification n = build("Ucapkan \"" + wakeLabel + "\" lalu perintahmu");
+        Notification n = build("Menyiapkan pendeteksi kata pemicu...");
         try {
             if (Build.VERSION.SDK_INT >= 29) {
                 startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE);
@@ -88,6 +141,8 @@ public class VoiceService extends Service {
             return START_NOT_STICKY;
         }
 
+        if (state != ST_STOPPED) return START_NOT_STICKY; // sudah berjalan: cukup perbarui konfigurasi
+
         if (wakeLock == null) {
             PowerManager pm = getSystemService(PowerManager.class);
             wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "musiksuara:voice");
@@ -96,14 +151,29 @@ public class VoiceService extends Service {
 
         router = new CommandRouter(this);
         running = true;
+        state = ST_WAKE;
 
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
             notifyText("Pengenal suara tidak tersedia di HP ini");
             stopSelf();
             return START_NOT_STICKY;
         }
-        main.removeCallbacks(startRunnable);
-        main.post(startRunnable);
+
+        new Thread(() -> {
+            final boolean ok = initModel();
+            main.post(() -> {
+                if (!running) return;
+                if (ok) {
+                    startWakeLoop();
+                } else {
+                    legacy = true;
+                    state = ST_LEGACY;
+                    notifyText("Mode cadangan (model kata pemicu gagal dimuat). Ucapkan \"" + wakeLabel
+                            + "\" lalu perintahmu.");
+                    main.post(legacyStart);
+                }
+            });
+        }, "vosk-init").start();
         return START_NOT_STICKY;
     }
 
@@ -126,43 +196,255 @@ public class VoiceService extends Service {
         }
     }
 
-    // ---------- Pengenalan suara ----------
-    private void startListen() {
-        if (!running) return;
+    // ---------- Model kata pemicu ----------
+    private boolean initModel() {
         try {
-            if (rec == null) {
-                rec = SpeechRecognizer.createSpeechRecognizer(this);
-                rec.setRecognitionListener(listener);
+            if (voskModel != null) return true;
+            File dir = new File(getFilesDir(), MODEL_DIR_NAME);
+            File ready = new File(dir, ".ready");
+            if (!ready.exists()) {
+                main.post(() -> notifyText("Menyalin model kata pemicu (hanya sekali, sebentar)..."));
+                deleteRecursive(dir);
+                copyAssetDir(getAssets(), MODEL_ASSET_DIR, dir);
+                new FileOutputStream(ready).close();
             }
-            Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-            i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
-            i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
-            i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-            i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
-            rec.startListening(i);
+            LibVosk.setLogLevel(LogLevel.WARNINGS);
+            voskModel = new Model(dir.getAbsolutePath());
+            return true;
+        } catch (Throwable t) {
+            return false;
+        }
+    }
+
+    private static void deleteRecursive(File f) {
+        if (f == null || !f.exists()) return;
+        File[] kids = f.listFiles();
+        if (kids != null) {
+            for (File k : kids) deleteRecursive(k);
+        }
+        f.delete();
+    }
+
+    private static void copyAssetDir(AssetManager am, String src, File dst) throws IOException {
+        String[] list = am.list(src);
+        if (list != null && list.length > 0) {
+            dst.mkdirs();
+            for (String name : list) copyAssetDir(am, src + "/" + name, new File(dst, name));
+            return;
+        }
+        File parent = dst.getParentFile();
+        if (parent != null) parent.mkdirs();
+        try (InputStream in = am.open(src); OutputStream out = new FileOutputStream(dst)) {
+            byte[] buf = new byte[65536];
+            int n;
+            while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        } catch (FileNotFoundException e) {
+            dst.mkdirs(); // direktori kosong
+        }
+    }
+
+    private String grammarJson() {
+        JSONArray a = new JSONArray();
+        for (String w : wakeSet) a.put(w);
+        a.put("[unk]");
+        return a.toString();
+    }
+
+    private boolean hasWake(String text) {
+        for (String t : text.split("\\s+")) {
+            if (wakeSet.contains(t)) return true;
+        }
+        return false;
+    }
+
+    // ---------- Mode utama: menunggu kata pemicu ----------
+    private void startWakeLoop() {
+        if (!running || voskModel == null) return;
+        state = ST_WAKE;
+        wakeStop = false;
+        wakeFailed = false;
+        notifyText("Ucapkan \"" + wakeLabel + "\", tunggu bunyi ting, lalu perintahmu");
+        final Model model = voskModel;
+        wakeThread = new Thread(() -> runWakeLoop(model), "wake-loop");
+        wakeThread.start();
+    }
+
+    private void runWakeLoop(Model model) {
+        AudioRecord ar = null;
+        Recognizer rcg = null;
+        boolean detected = false;
+        try {
+            int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
+                    AudioFormat.ENCODING_PCM_16BIT);
+            int size = Math.max(min, SAMPLE_RATE * 2);
+            ar = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE,
+                    AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size);
+            if (ar.getState() != AudioRecord.STATE_INITIALIZED) {
+                ar.release();
+                ar = new AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE,
+                        AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size);
+            }
+            if (ar.getState() != AudioRecord.STATE_INITIALIZED) {
+                throw new IllegalStateException("Mikrofon tidak bisa dibuka");
+            }
+            rcg = new Recognizer(model, (float) SAMPLE_RATE, grammarJson());
+            ar.startRecording();
+
+            short[] buf = new short[2048];
+            while (running && !wakeStop) {
+                int n = ar.read(buf, 0, buf.length);
+                if (n < 0) throw new IllegalStateException("Mikrofon error " + n);
+                if (n == 0) continue;
+                String text;
+                if (rcg.acceptWaveForm(buf, n)) {
+                    text = new JSONObject(rcg.getResult()).optString("text", "");
+                } else {
+                    text = new JSONObject(rcg.getPartialResult()).optString("partial", "");
+                }
+                if (!text.isEmpty() && hasWake(text)) {
+                    detected = true;
+                    break;
+                }
+            }
+        } catch (Throwable t) {
+            wakeFailed = true;
+            final String m = String.valueOf(t.getMessage());
+            main.post(() -> notifyText("Mikrofon bermasalah: " + m + ". Mencoba lagi..."));
+        } finally {
+            try {
+                if (ar != null) {
+                    if (ar.getRecordingState() == AudioRecord.RECORDSTATE_RECORDING) ar.stop();
+                    ar.release();
+                }
+            } catch (Throwable ignored) {
+            }
+            try {
+                if (rcg != null) rcg.close();
+            } catch (Throwable ignored) {
+            }
+        }
+
+        final boolean det = detected;
+        main.post(() -> {
+            if (!running) return;
+            if (det) {
+                startCommandListen();
+            } else if (wakeFailed) {
+                main.postDelayed(this::startWakeLoop, 3000);
+            }
+        });
+    }
+
+    // ---------- Menangkap perintah (sekali) ----------
+    private void startCommandListen() {
+        if (!running) return;
+        state = ST_COMMAND;
+        requestFocus();
+        ding();
+        notifyText("Mendengarkan perintah...");
+        main.postDelayed(beginRecognizer, 380); // beri waktu "ting" selesai supaya tidak ikut terekam
+    }
+
+    private void beginCommandRecognizer() {
+        if (!running || state != ST_COMMAND) return;
+        try {
+            ensureRecognizer();
+            rec.startListening(recognizerIntent());
+            main.removeCallbacks(commandTimeout);
+            main.postDelayed(commandTimeout, COMMAND_TIMEOUT_MS);
         } catch (Exception e) {
             resetRecognizer();
-            scheduleRestart(2000);
+            backToWake();
         }
     }
 
-    private void scheduleRestart(long delayMs) {
-        main.removeCallbacks(startRunnable);
-        if (running) main.postDelayed(startRunnable, delayMs);
+    private void backToWake() {
+        main.removeCallbacks(commandTimeout);
+        main.removeCallbacks(beginRecognizer);
+        abandonFocus();
+        if (!running) return;
+        state = ST_WAKE;
+        main.postDelayed(this::startWakeLoop, 500);
     }
 
-    private void resetRecognizer() {
-        if (rec != null) {
-            try {
-                rec.destroy();
-            } catch (Exception ignored) {
+    private final RecognitionListener commandListener = new RecognitionListener() {
+        @Override
+        public void onReadyForSpeech(Bundle params) {
+        }
+
+        @Override
+        public void onBeginningOfSpeech() {
+        }
+
+        @Override
+        public void onRmsChanged(float rmsdB) {
+        }
+
+        @Override
+        public void onBufferReceived(byte[] buffer) {
+        }
+
+        @Override
+        public void onEndOfSpeech() {
+        }
+
+        @Override
+        public void onPartialResults(Bundle partialResults) {
+        }
+
+        @Override
+        public void onEvent(int eventType, Bundle params) {
+        }
+
+        @Override
+        public void onResults(Bundle results) {
+            if (state != ST_COMMAND) return;
+            ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+            if (list != null && !list.isEmpty()) {
+                String text = clean(list.get(0));
+                String rest = stripWake(text);
+                if (rest != null && !rest.isEmpty()) text = rest; // "cal putar ..." diucapkan ulang
+                if (!text.isEmpty()) runCommand(text);
             }
-            rec = null;
+            backToWake();
+        }
+
+        @Override
+        public void onError(int error) {
+            if (state != ST_COMMAND) return;
+            if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
+                notifyText("Izin mikrofon dicabut. Layanan berhenti.");
+                stopSelf();
+                return;
+            }
+            if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_CLIENT) {
+                resetRecognizer();
+            }
+            if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                notifyText("Tidak terdengar perintah. Ucapkan \"" + wakeLabel + "\" lagi.");
+            }
+            backToWake();
+        }
+    };
+
+    // ---------- Mode cadangan: pengenal suara terus-menerus ----------
+    private void startLegacyListen() {
+        if (!running || !legacy) return;
+        try {
+            ensureRecognizer();
+            rec.startListening(recognizerIntent());
+        } catch (Exception e) {
+            resetRecognizer();
+            scheduleLegacy(2000);
         }
     }
 
-    private final RecognitionListener listener = new RecognitionListener() {
+    private void scheduleLegacy(long delayMs) {
+        main.removeCallbacks(legacyStart);
+        if (running && legacy) main.postDelayed(legacyStart, delayMs);
+    }
+
+    private final RecognitionListener legacyListener = new RecognitionListener() {
         @Override
         public void onReadyForSpeech(Bundle params) {
         }
@@ -194,8 +476,8 @@ public class VoiceService extends Service {
         @Override
         public void onResults(Bundle results) {
             ArrayList<String> list = results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
-            if (list != null && !list.isEmpty()) onText(list.get(0));
-            scheduleRestart(250);
+            if (list != null && !list.isEmpty()) onLegacyText(list.get(0));
+            scheduleLegacy(250);
         }
 
         @Override
@@ -208,18 +490,44 @@ public class VoiceService extends Service {
             }
             if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY || error == SpeechRecognizer.ERROR_CLIENT) {
                 resetRecognizer();
-                scheduleRestart(1000);
+                scheduleLegacy(1000);
                 return;
             }
             if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                scheduleRestart(200);
+                scheduleLegacy(200);
                 return;
             }
-            scheduleRestart(1500);
+            scheduleLegacy(1500);
         }
     };
 
-    // ---------- Kata pemicu dan perintah ----------
+    private void onLegacyText(String raw) {
+        final String text = clean(raw);
+        if (text.isEmpty()) return;
+        long now = SystemClock.elapsedRealtime();
+        String rest = stripWake(text);
+        final String cmd;
+        if (rest != null) {
+            if (rest.isEmpty()) {
+                awakeUntil = now + AWAKE_MS;
+                notifyText("Ya? Sebutkan perintahmu");
+                return;
+            }
+            cmd = rest;
+        } else if (now < awakeUntil) {
+            cmd = text;
+            awakeUntil = 0L;
+        } else {
+            return;
+        }
+        runCommand(cmd);
+    }
+
+    // ---------- Bersama ----------
+    private static String clean(String raw) {
+        return raw.toLowerCase(Locale.ROOT).replaceAll("[.!?,]", "").trim();
+    }
+
     private String stripWake(String text) {
         String[] w = text.split("\\s+");
         int i = 0;
@@ -235,27 +543,7 @@ public class VoiceService extends Service {
         return null;
     }
 
-    private void onText(String raw) {
-        final String text = raw.toLowerCase(Locale.ROOT).replaceAll("[.!?,]", "").trim();
-        if (text.isEmpty()) return;
-        long now = SystemClock.elapsedRealtime();
-
-        final String cmd;
-        String rest = stripWake(text);
-        if (rest != null) {
-            if (rest.isEmpty()) {
-                awakeUntil = now + AWAKE_MS;
-                notifyText("Ya? Sebutkan perintahmu");
-                return;
-            }
-            cmd = rest;
-        } else if (now < awakeUntil) {
-            cmd = text;
-            awakeUntil = 0L;
-        } else {
-            return; // bukan untuk kita: abaikan
-        }
-
+    private void runCommand(final String cmd) {
         notifyText("Perintah: " + cmd);
         exec.execute(() -> {
             try {
@@ -265,6 +553,69 @@ public class VoiceService extends Service {
                 notifyText("Gagal: " + (m == null ? e.getClass().getSimpleName() : m));
             }
         });
+    }
+
+    private void ensureRecognizer() {
+        if (rec == null) {
+            rec = SpeechRecognizer.createSpeechRecognizer(this);
+            rec.setRecognitionListener(legacy ? legacyListener : commandListener);
+        }
+    }
+
+    private Intent recognizerIntent() {
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
+        i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        return i;
+    }
+
+    private void resetRecognizer() {
+        if (rec != null) {
+            try {
+                rec.destroy();
+            } catch (Exception ignored) {
+            }
+            rec = null;
+        }
+    }
+
+    private void requestFocus() {
+        try {
+            AudioManager am = getSystemService(AudioManager.class);
+            AudioAttributes attrs = new AudioAttributes.Builder()
+                    .setUsage(AudioAttributes.USAGE_ASSISTANT)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                    .build();
+            focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                    .setAudioAttributes(attrs)
+                    .setOnAudioFocusChangeListener(change -> {
+                    })
+                    .build();
+            am.requestAudioFocus(focusReq);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void abandonFocus() {
+        try {
+            if (focusReq != null) {
+                getSystemService(AudioManager.class).abandonAudioFocusRequest(focusReq);
+                focusReq = null;
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void ding() {
+        try {
+            final ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_MUSIC, 70);
+            tg.startTone(ToneGenerator.TONE_PROP_ACK, 160);
+            main.postDelayed(tg::release, 500);
+        } catch (Throwable ignored) {
+        }
     }
 
     // ---------- Notifikasi ----------
@@ -298,9 +649,28 @@ public class VoiceService extends Service {
     @Override
     public void onDestroy() {
         running = false;
+        state = ST_STOPPED;
+        wakeStop = true;
         main.removeCallbacksAndMessages(null);
+        abandonFocus();
         resetRecognizer();
         exec.shutdownNow();
+
+        boolean threadDone = true;
+        if (wakeThread != null) {
+            try {
+                wakeThread.join(1000);
+            } catch (InterruptedException ignored) {
+            }
+            threadDone = !wakeThread.isAlive();
+        }
+        if (voskModel != null && threadDone) {
+            try {
+                voskModel.close();
+            } catch (Throwable ignored) {
+            }
+            voskModel = null;
+        }
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         super.onDestroy();
     }
