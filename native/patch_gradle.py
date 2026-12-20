@@ -13,5 +13,10 @@ if "vosk-android" not in s:
         "\n    implementation 'com.alphacephei:vosk-android:0.3.47'"
     )
     s = s.replace(marker, marker + add, 1)
+# Hanya arsitektur HP Android modern, supaya APK tidak membengkak
+abi = '        versionName "1.0"'
+if "abiFilters" not in s and abi in s:
+    s = s.replace(abi, abi + "\n        ndk { abiFilters 'arm64-v8a', 'armeabi-v7a' }", 1)
+
 open(path, "w", encoding="utf-8").write(s)
 print("build.gradle patched")
