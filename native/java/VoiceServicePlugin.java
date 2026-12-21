@@ -110,4 +110,39 @@ public class VoiceServicePlugin extends Plugin {
             call.reject("Tidak bisa membuka pengaturan baterai");
         }
     }
+
+    @PluginMethod
+    public void getVolume(PluginCall call) {
+        android.media.AudioManager am =
+                (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        int max = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
+        int cur = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+        JSObject ret = new JSObject();
+        ret.put("volume", Math.round(cur * 100f / max));
+        ret.put("ding", prefs().getInt("dingVolume", 70));
+        call.resolve(ret);
+    }
+
+    @PluginMethod
+    public void setVolume(PluginCall call) {
+        int v = Math.max(0, Math.min(100, call.getInt("volume", 50)));
+        android.media.AudioManager am =
+                (android.media.AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+        int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+        am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.round(max * v / 100f), 0);
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void setDingVolume(PluginCall call) {
+        int v = Math.max(0, Math.min(100, call.getInt("volume", 70)));
+        prefs().edit().putInt("dingVolume", v).apply();
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void testDing(PluginCall call) {
+        VoiceService.testDing(getContext());
+        call.resolve();
+    }
 }

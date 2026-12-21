@@ -200,7 +200,16 @@ public class SpotifyApi {
     }
 
     public void volume(int n) throws Exception {
-        player("PUT", "/me/player/volume?volume_percent=" + Math.max(0, Math.min(100, n)), null);
+        n = Math.max(0, Math.min(100, n));
+        if (appCtx != null) {
+            // Volume media HP: lebih andal daripada volume lewat Spotify.
+            android.media.AudioManager am =
+                    (android.media.AudioManager) appCtx.getSystemService(android.content.Context.AUDIO_SERVICE);
+            int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+            am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, Math.round(max * n / 100f), 0);
+            return;
+        }
+        player("PUT", "/me/player/volume?volume_percent=" + n, null);
     }
 
     private JSONObject firstTrack(String q) throws Exception {

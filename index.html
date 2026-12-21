@@ -2,96 +2,177 @@
 <html lang="id">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Pemutar Musik Suara</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0d0f1a">
+<title>Cal - Musik Suara</title>
 <style>
-  :root { --bg:#121212; --card:#1e1e1e; --fg:#f2f2f2; --muted:#9a9a9a; --accent:#1db954; }
-  * { box-sizing:border-box; }
-  body { margin:0; font-family:system-ui,sans-serif; background:var(--bg); color:var(--fg); padding:16px; max-width:480px; margin-inline:auto; }
-  h1 { font-size:1.3rem; margin:8px 0 16px; }
-  .card { background:var(--card); border-radius:14px; padding:16px; margin-bottom:14px; }
-  button { font-size:1rem; border:0; border-radius:12px; padding:14px; background:#2d2d2d; color:var(--fg); }
-  button.primary { background:var(--accent); color:#000; font-weight:600; }
-  button.listening { background:#e53935; color:#fff; }
-  .row { display:flex; gap:8px; }
-  .row button { flex:1; }
-  select, input[type=text] { width:100%; padding:12px; border-radius:10px; background:#2d2d2d; color:var(--fg); border:0; font-size:1rem; }
-  button.on { background:#e53935; color:#fff; }
-  #now { font-size:1.05rem; min-height:1.4em; }
-  #log { font-size:.85rem; color:var(--muted); max-height:160px; overflow:auto; white-space:pre-wrap; }
-  .hint { font-size:.8rem; color:var(--muted); line-height:1.5; }
-  .hidden { display:none; }
+  :root {
+    --ink:#0d0f1a; --panel:rgba(255,255,255,.06); --line:rgba(255,255,255,.10);
+    --fg:#f3f1ec; --muted:#a3a6b8; --glow:#7b8cff; --signal:#ffb454; --stop:#ff6b6b;
+    --cover:none;
+  }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html { background:var(--ink); }
+  body { margin:0; min-height:100vh; font-family:"Segoe UI",Roboto,system-ui,sans-serif; color:var(--fg);
+         background:radial-gradient(120% 60% at 50% -10%, #2a2f66 0%, rgba(13,15,26,0) 70%), var(--ink);
+         padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom)); position:relative; overflow-x:hidden; }
+  body::before { content:""; position:fixed; inset:-40px; background:var(--cover) center/cover no-repeat; filter:blur(60px) saturate(1.4);
+                 opacity:.35; z-index:-1; transition:opacity .6s; }
+  main { max-width:440px; margin-inline:auto; }
+  button, select, input { font:inherit; color:inherit; }
+  button { border:0; cursor:pointer; }
+  :focus-visible { outline:2px solid var(--signal); outline-offset:3px; }
+  .hidden { display:none !important; }
+
+  header { display:flex; align-items:center; justify-content:space-between; margin:4px 2px 18px; }
+  .brand { font-size:1.5rem; font-weight:700; letter-spacing:-.02em; }
+  .brand small { font-weight:400; font-size:.85rem; color:var(--muted); margin-left:8px; letter-spacing:0; }
+  #logoutBtn { background:none; color:var(--muted); font-size:.9rem; padding:8px 4px; }
+
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:18px; backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); }
+  #loginView { margin-top:20vh; text-align:center; }
+  #loginView p { color:var(--muted); line-height:1.5; }
+  .big { width:100%; padding:16px; border-radius:16px; background:var(--fg); color:var(--ink); font-weight:700; font-size:1.05rem; }
+
+  /* Lagu */
+  .player { padding:14px 14px 20px; }
+  .art { width:100%; aspect-ratio:1; border-radius:16px; background:linear-gradient(135deg,#3a3f86,#1b1d3a); background-size:cover; background-position:center;
+         display:grid; place-items:center; box-shadow:0 18px 40px rgba(0,0,0,.45); overflow:hidden; }
+  .art svg { width:34%; opacity:.35; }
+  .art.has { background-image:var(--cover); }
+  .art.has svg { display:none; }
+  .meta { margin:16px 4px 4px; min-height:3.2em; }
+  #now { font-size:1.2rem; font-weight:700; line-height:1.25; letter-spacing:-.01em; overflow-wrap:anywhere; }
+  #artist { color:var(--muted); margin-top:2px; font-size:.98rem; }
+  .ctrl { display:flex; align-items:center; justify-content:center; gap:22px; margin-top:14px; }
+  .ctrl button { background:none; color:var(--fg); width:56px; height:56px; border-radius:50%; display:grid; place-items:center; }
+  .ctrl button:active { background:var(--panel); }
+  .ctrl svg { width:30px; height:30px; fill:currentColor; }
+  #playBtn { width:76px; height:76px; background:var(--fg); color:var(--ink); }
+  #playBtn:active { background:#d9d6cf; }
+  #playBtn svg { width:36px; height:36px; }
+  #playBtn .i-pause { display:none; }
+  #playBtn.playing .i-pause { display:block; }
+  #playBtn.playing .i-play { display:none; }
+
+  /* Cal: mode latar belakang */
+  .cal { margin-top:14px; display:flex; align-items:center; gap:16px; padding:14px 16px; }
+  #bgBtn { flex:none; width:74px; height:74px; border-radius:50%; background:radial-gradient(circle at 35% 30%, #a7b2ff, #5b6bff 70%); color:#fff;
+           display:grid; place-items:center; box-shadow:0 0 0 0 rgba(123,140,255,.0); }
+  #bgBtn svg { width:34px; height:34px; fill:currentColor; }
+  #bgBtn.on { background:radial-gradient(circle at 35% 30%, #ffd9a0, var(--signal) 70%); color:#2a1a00; animation:pulse 2.4s ease-out infinite; }
+  @keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(255,180,84,.55); } 100% { box-shadow:0 0 0 22px rgba(255,180,84,0); } }
+  .cal-text b { display:block; font-size:1.05rem; }
+  .cal-text span { color:var(--muted); font-size:.9rem; line-height:1.4; display:block; margin-top:2px; }
+
+  /* Bicara di dalam aplikasi */
+  #micBtn { margin-top:14px; width:100%; padding:15px; border-radius:16px; background:var(--panel); border:1px solid var(--line); font-weight:600; }
+  #micBtn.listening { background:var(--stop); border-color:var(--stop); color:#240000; }
+
+  /* Pengaturan & log */
+  details { margin-top:14px; background:var(--panel); border:1px solid var(--line); border-radius:18px; }
+  summary { list-style:none; padding:16px 18px; font-weight:600; display:flex; justify-content:space-between; align-items:center; cursor:pointer; }
+  summary::-webkit-details-marker { display:none; }
+  summary::after { content:""; width:9px; height:9px; border-right:2px solid var(--muted); border-bottom:2px solid var(--muted); transform:rotate(45deg); transition:transform .2s; margin-right:4px; }
+  details[open] > summary::after { transform:rotate(-135deg); }
+  .body { padding:0 18px 18px; display:grid; gap:16px; }
+  label.f { display:grid; grid-template-columns:1fr auto; gap:8px; font-size:.92rem; color:var(--muted); }
+  label.f .val { color:var(--fg); font-variant-numeric:tabular-nums; }
+  label.f input, label.f select { grid-column:1/-1; }
+  select, input[type=text] { width:100%; padding:13px 14px; border-radius:12px; background:rgba(255,255,255,.08); border:1px solid var(--line); color:var(--fg); }
+  select option { color:#000; }
+  input[type=range] { width:100%; accent-color:var(--signal); height:32px; }
+  .btn2 { width:100%; padding:13px; border-radius:12px; background:rgba(255,255,255,.08); border:1px solid var(--line); }
+  .hint { font-size:.85rem; color:var(--muted); line-height:1.55; margin:0; }
+  .hint b { color:var(--fg); font-weight:600; }
+  #log { font-size:.82rem; color:var(--muted); max-height:180px; overflow:auto; white-space:pre-wrap; padding:0 18px 18px; }
+  @media (prefers-reduced-motion:reduce) { #bgBtn.on { animation:none; } body::before { transition:none; } }
 </style>
 </head>
 <body>
-<h1>🎧 Pemutar Musik Suara</h1>
+<main>
+<header>
+  <div class="brand">Cal<small>musik suara</small></div>
+  <button id="logoutBtn">Keluar</button>
+</header>
 
 <!-- Layar login -->
 <div id="loginView" class="card">
   <p>Hubungkan akun Spotify Premium kamu dulu.</p>
-  <button class="primary" id="loginBtn" style="width:100%">Login Spotify</button>
-  <p class="hint">Buka aplikasi Spotify di HP kamu dan putar satu lagu sebentar supaya perangkatnya aktif.</p>
+  <button class="big" id="loginBtn">Masuk dengan Spotify</button>
+  <p class="hint">Buka aplikasi Spotify dan putar satu lagu sebentar supaya perangkatnya aktif.</p>
 </div>
 
 <!-- Layar utama -->
 <div id="appView" class="hidden">
-  <div class="card">
-    <div id="now">Belum ada lagu</div>
-  </div>
-
-  <div class="card">
-    <div class="row">
-      <button id="prevBtn">⏮</button>
-      <button id="playBtn" class="primary">▶ / ⏸</button>
-      <button id="nextBtn">⏭</button>
+  <section class="card player">
+    <div class="art" id="art">
+      <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
     </div>
-  </div>
-
-  <div class="card">
-    <button id="micBtn" class="primary" style="width:100%">🎤 Mulai Mendengarkan</button>
-    <p></p>
-    <select id="langSel">
-      <option value="id-ID">Bahasa Indonesia</option>
-      <option value="en-US">English (US)</option>
-      <option value="en-GB">English (UK)</option>
-      <option value="ja-JP">日本語</option>
-      <option value="ko-KR">한국어</option>
-      <option value="ar-SA">العربية</option>
-      <option value="es-ES">Español</option>
-      <option value="fr-FR">Français</option>
-      <option value="de-DE">Deutsch</option>
-      <option value="pt-BR">Português</option>
-      <option value="hi-IN">हिन्दी</option>
-    </select>
-    <p class="hint">
-      Perintah yang dikenali (Indonesia / Inggris):<br>
-      • "putar" / "play" → lanjut<br>
-      • "jeda" / "pause" / "berhenti"<br>
-      • "ganti" / "next" / "lanjut lagu"<br>
-      • "sebelumnya" / "back"<br>
-      • "putar [judul atau artis]" → cari dan putar langsung<br>
-      • "antri [judul]" → masuk antrean<br>
-      • "volume 50"<br>
-      • Atau bebas (pakai AI): "putar yang santai buat belajar"
-    </p>
-  </div>
+    <div class="meta">
+      <div id="now">Belum ada lagu</div>
+      <div id="artist">Ucapkan "Cal, putar ..." untuk mulai</div>
+    </div>
+    <div class="ctrl">
+      <button id="prevBtn" aria-label="Lagu sebelumnya"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12 18 18V6z"/></svg></button>
+      <button id="playBtn" aria-label="Putar atau jeda">
+        <svg class="i-play" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+        <svg class="i-pause" viewBox="0 0 24 24"><path d="M6 5h4v14H6zM14 5h4v14h-4z"/></svg>
+      </button>
+      <button id="nextBtn" aria-label="Lagu berikutnya"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
+    </div>
+  </section>
 
   <!-- Hanya tampil di dalam aplikasi APK -->
-  <div class="card hidden" id="bgCard">
-    <button id="bgBtn" class="primary" style="width:100%">🎧 Aktifkan Mode Latar Belakang</button>
-    <p></p>
-    <input id="wakeInput" type="text" value="cal" autocomplete="off" autocapitalize="none" aria-label="Kata pemicu">
-    <p class="hint">
-      Kata pemicu di atas (pilih kata bahasa Inggris yang umum). Layar boleh mati.<br>
-      Cara pakai: ucapkan "Cal", tunggu bunyi <b>ting</b> (musik mengecil), lalu ucapkan perintahmu, misalnya "putar yang santai" atau "ganti".<br>
-      Selama aktif ada notifikasi "Cal sedang mendengarkan". Ketuk <b>Berhenti</b> di notifikasi atau tombol ini untuk menghentikan.
-    </p>
-    <button id="batBtn" style="width:100%">🔋 Pengaturan baterai (supaya tidak dimatikan sistem)</button>
-  </div>
+  <section class="card cal hidden" id="bgCard">
+    <button id="bgBtn" aria-label="Mode Cal"><svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg></button>
+    <div class="cal-text"><b id="calTitle">Mode Cal mati</b><span id="calSub">Ketuk untuk membiarkan Cal mendengarkan, bahkan saat layar mati.</span></div>
+  </section>
 
-  <div class="card"><div id="log">Log perintah akan muncul di sini.</div></div>
-  <button id="logoutBtn" style="width:100%">Keluar</button>
+  <button id="micBtn">Bicara sekarang</button>
+
+  <details id="setBox">
+    <summary>Pengaturan</summary>
+    <div class="body">
+      <label class="f" id="volRow">Volume musik <span class="val" id="volVal"></span>
+        <input type="range" id="volSlider" min="0" max="100" value="50"></label>
+      <label class="f apk-only hidden" id="dingRow">Volume bunyi "ting" (0 = tanpa bunyi) <span class="val" id="dingVal"></span>
+        <input type="range" id="dingSlider" min="0" max="100" value="70"></label>
+      <button class="btn2 apk-only hidden" id="dingTest">Coba bunyi ting</button>
+      <label class="f">Bahasa perintah
+        <select id="langSel">
+          <option value="id-ID">Bahasa Indonesia</option>
+          <option value="en-US">English (US)</option>
+          <option value="en-GB">English (UK)</option>
+          <option value="ja-JP">日本語</option>
+          <option value="ko-KR">한국어</option>
+          <option value="ar-SA">العربية</option>
+          <option value="es-ES">Español</option>
+          <option value="fr-FR">Français</option>
+          <option value="de-DE">Deutsch</option>
+          <option value="pt-BR">Português</option>
+          <option value="hi-IN">हिन्दी</option>
+        </select></label>
+      <label class="f apk-only hidden">Kata pemanggil (pilih kata bahasa Inggris yang umum)
+        <input id="wakeInput" type="text" value="cal" autocomplete="off" autocapitalize="none"></label>
+      <button class="btn2 apk-only hidden" id="batBtn">Pengaturan baterai (agar tidak dimatikan sistem)</button>
+    </div>
+  </details>
+
+  <details>
+    <summary>Cara pakai</summary>
+    <div class="body">
+      <p class="hint"><b>Mode Cal:</b> ketuk tombol mikrofon bulat, lalu layar boleh mati. Ucapkan "Cal", tunggu bunyi <b>ting</b> (musik mengecil), lalu ucapkan perintahmu. Selama aktif ada notifikasi "Cal sedang mendengarkan"; ketuk <b>Berhenti</b> di sana atau tombolnya lagi untuk mematikan.</p>
+      <p class="hint"><b>Perintah:</b> "putar", "jeda", "ganti", "sebelumnya", "putar [judul atau artis]", , "volume 50", atau bebas seperti "putar yang santai buat belajar".</p>
+    </div>
+  </details>
+
+  <details>
+    <summary>Catatan perintah</summary>
+    <div id="log">Catatan perintah akan muncul di sini.</div>
+  </details>
 </div>
+</main>
 
 <script>
 // =============== PENGATURAN: ganti baris ini ===============
@@ -200,7 +281,14 @@ const actions = {
   pause: () => player("PUT", "/me/player/pause"),
   next: () => player("POST", "/me/player/next"),
   prev: () => player("POST", "/me/player/previous"),
-  volume: (n) => player("PUT", "/me/player/volume?volume_percent=" + Math.max(0, Math.min(100, n))),
+  async volume(n) {
+    n = Math.max(0, Math.min(100, n));
+    if (VoiceSvc) {
+      try { await VoiceSvc.setVolume({ volume: n }); syncVolUI(n); return; } catch (_) { /* APK lama: pakai Spotify */ }
+    }
+    await player("PUT", "/me/player/volume?volume_percent=" + n);
+    syncVolUI(n);
+  },
   // Memutar lagu terbaik lalu lagu lain dari artis yang sama, supaya musik tidak berhenti setelah satu lagu.
   async playQuery(q) {
     const r = await api("GET", "/search?type=track&limit=10&q=" + encodeURIComponent(q));
@@ -233,12 +321,30 @@ async function togglePlay() {
   else await actions.resume();
 }
 
+function setNow(title, artist, cover, playing) {
+  $("now").textContent = title;
+  $("artist").textContent = artist;
+  $("playBtn").classList.toggle("playing", !!playing);
+  const art = $("art");
+  if (cover) {
+    document.documentElement.style.setProperty("--cover", 'url("' + cover + '")');
+    art.classList.add("has");
+  } else {
+    document.documentElement.style.setProperty("--cover", "none");
+    art.classList.remove("has");
+  }
+}
+
 async function refreshNow() {
   try {
-    const s = await api("GET", "/me/player/currently-playing");
-    $("now").textContent = s && s.item
-      ? (s.is_playing ? "▶ " : "⏸ ") + s.item.name + " - " + s.item.artists[0].name
-      : "Belum ada lagu";
+    const s = await api("GET", "/me/player");
+    if (s && s.item) {
+      const imgs = (s.item.album && s.item.album.images) || [];
+      const cover = imgs.length ? (imgs[1] || imgs[0]).url : "";
+      setNow(s.item.name, (s.item.artists || []).map((a) => a.name).join(", "), cover, s.is_playing);
+    } else {
+      setNow("Belum ada lagu", 'Ucapkan "Cal, putar ..." untuk mulai', "", false);
+    }
   } catch (e) { /* abaikan */ }
 }
 
@@ -348,7 +454,7 @@ const NativeSR = (window.Capacitor && typeof window.Capacitor.isNativePlatform =
 let nativeToken = 0;
 
 function setMicUI(on) {
-  $("micBtn").textContent = on ? "🔴 Mendengarkan... (ketuk untuk stop)" : "🎤 Mulai Mendengarkan";
+  $("micBtn").textContent = on ? "Mendengarkan... ketuk untuk berhenti" : "Bicara sekarang";
   $("micBtn").classList.toggle("listening", on);
 }
 
@@ -410,9 +516,11 @@ const VoiceSvc = (() => {
 })();
 
 function setBgUI(on) {
-  $("bgBtn").textContent = on ? "⏹ Matikan Mode Latar Belakang" : "🎧 Aktifkan Mode Latar Belakang";
   $("bgBtn").classList.toggle("on", on);
-  $("bgBtn").classList.toggle("primary", !on);
+  $("calTitle").textContent = on ? "Mode Cal aktif" : "Mode Cal mati";
+  $("calSub").textContent = on
+    ? 'Ucapkan "' + (($("wakeInput").value || "cal").trim() || "cal") + '", tunggu ting, lalu perintahmu. Ketuk untuk mematikan.'
+    : "Ketuk untuk membiarkan Cal mendengarkan, bahkan saat layar mati.";
 }
 
 // Layanan native ikut memperbarui token Spotify; ambil yang terbaru supaya halaman tidak ketinggalan.
@@ -459,6 +567,7 @@ async function initBackground() {
     return;
   }
   $("bgCard").classList.remove("hidden");
+  document.querySelectorAll(".apk-only").forEach((el) => el.classList.remove("hidden"));
   try { $("wakeInput").value = localStorage.getItem("wake_word") || "cal"; } catch (_) {}
   setBgUI(!!st.running);
   await syncTokensFromNative();
@@ -486,6 +595,36 @@ async function initBackground() {
       try { setBgUI(!!(await VoiceSvc.status()).running); } catch (_) {}
     }
   });
+}
+
+// ---------- Volume ----------
+function syncVolUI(n) { $("volSlider").value = n; $("volVal").textContent = n + "%"; }
+
+async function initVolume() {
+  let timer = null;
+  $("volSlider").oninput = () => {
+    const n = Number($("volSlider").value);
+    $("volVal").textContent = n + "%";
+    clearTimeout(timer);
+    timer = setTimeout(() => actions.volume(n).catch((e) => log("⚠ " + e.message)), 150);
+  };
+  if (VoiceSvc) {
+    try {
+      const v = await VoiceSvc.getVolume(); // APK lama tidak punya ini
+      syncVolUI(v.volume);
+      $("dingSlider").value = v.ding; $("dingVal").textContent = v.ding + "%";
+      $("dingSlider").oninput = () => {
+        const d = Number($("dingSlider").value);
+        $("dingVal").textContent = d + "%";
+        VoiceSvc.setDingVolume({ volume: d }).catch(() => {});
+      };
+      $("dingTest").onclick = () => VoiceSvc.testDing().catch(() => {});
+      return;
+    } catch (_) {
+      document.querySelectorAll("#dingRow,#dingTest").forEach((el) => el.classList.add("hidden"));
+    }
+  }
+  $("volSlider").value = 50; $("volVal").textContent = "";
 }
 
 // ---------- Mulai ----------
@@ -521,7 +660,8 @@ async function init() {
     $("appView").classList.remove("hidden");
     refreshNow();
     setInterval(refreshNow, 5000);
-    initBackground();
+    await initBackground();
+    initVolume();
   }
 }
 init();
