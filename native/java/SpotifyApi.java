@@ -2,6 +2,9 @@ package com.cal9630.musiksuara;
 
 import android.content.Context;
 import android.content.SharedPreferences;
+import android.media.AudioManager;
+import android.os.SystemClock;
+import android.view.KeyEvent;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -10,6 +13,7 @@ import java.net.HttpURLConnection;
 import java.net.URL;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashSet;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -20,6 +24,7 @@ import org.json.JSONObject;
  */
 public class SpotifyApi {
     public static final String PREFS = "voice_prefs";
+    private final Context appCtx;
     private final SharedPreferences sp;
 
     public static class Resp {
@@ -28,7 +33,8 @@ public class SpotifyApi {
     }
 
     public SpotifyApi(Context ctx) {
-        sp = ctx.getApplicationContext().getSharedPreferences(PREFS, Context.MODE_PRIVATE);
+        appCtx = ctx.getApplicationContext();
+        sp = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
     public String pref(String key) {
@@ -122,12 +128,35 @@ public class SpotifyApi {
         return r;
     }
 
-    private void ensureDevice() throws Exception {
+    private JSONArray listDevices() throws Exception {
         Resp r = api("GET", "/me/player/devices", null);
         if (r.code >= 400) throw new Exception(errorMsg(r));
-        JSONArray devices = new JSONObject(r.body).optJSONArray("devices");
-        if (devices == null || devices.length() == 0) {
-            throw new Exception("Buka aplikasi Spotify dulu, lalu coba lagi.");
+        JSONArray d = new JSONObject(r.body).optJSONArray("devices");
+        return d == null ? new JSONArray() : d;
+    }
+
+    /** Spotify yang "tertidur" hilang dari daftar perangkat. Tombol media Play bisa membangunkannya. */
+    private void wakeSpotify() {
+        try {
+            AudioManager am = (AudioManager) appCtx.getSystemService(Context.AUDIO_SERVICE);
+            long t = SystemClock.uptimeMillis();
+            am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_MEDIA_PLAY, 0));
+            am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, KeyEvent.KEYCODE_MEDIA_PLAY, 0));
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void ensureDevice() throws Exception {
+        JSONArray devices = listDevices();
+        if (devices.length() == 0) {
+            wakeSpotify();
+            for (int i = 0; i < 3 && devices.length() == 0; i++) {
+                Thread.sleep(2000);
+                devices = listDevices();
+            }
+        }
+        if (devices.length() == 0) {
+            throw new Exception("Spotify tertidur. Buka aplikasi Spotify sekali, lalu coba lagi.");
         }
         boolean active = false;
         for (int i = 0; i < devices.length(); i++) {
@@ -157,7 +186,9 @@ public class SpotifyApi {
     }
 
     public void pause() throws Exception {
-        player("PUT", "/me/player/pause", null);
+        Resp r = api("PUT", "/me/player/pause", null);
+        if (r.code == 404) return; // tidak ada yang diputar: jangan membangunkan Spotify hanya untuk berhenti
+        if (r.code >= 400) throw new Exception(errorMsg(r));
     }
 
     public void next() throws Exception {
@@ -184,11 +215,43 @@ public class SpotifyApi {
         return t.getString("name") + " - " + t.getJSONArray("artists").getJSONObject(0).getString("name");
     }
 
+    private JSONArray searchTracks(String q, int limit) throws Exception {
+        Resp r = api("GET", "/search?type=track&limit=" + limit + "&q=" + enc(q), null);
+        if (r.code >= 400) throw new Exception(errorMsg(r));
+        return new JSONObject(r.body).getJSONObject("tracks").getJSONArray("items");
+    }
+
+    /** Memutar lagu terbaik lalu lagu lain dari artis yang sama, supaya musik tidak berhenti setelah satu lagu. */
     public String playQuery(String q) throws Exception {
-        JSONObject t = firstTrack(q);
-        JSONObject body = new JSONObject().put("uris", new JSONArray().put(t.getString("uri")));
-        player("PUT", "/me/player/play", body.toString());
-        return label(t);
+        JSONArray items = searchTracks(q, 10);
+        JSONObject first = null;
+        for (int i = 0; i < items.length() && first == null; i++) first = items.optJSONObject(i);
+        if (first == null) throw new Exception("Lagu \"" + q + "\" tidak ditemukan");
+
+        LinkedHashSet<String> uris = new LinkedHashSet<>();
+        uris.add(first.getString("uri"));
+        try {
+            String artist = first.getJSONArray("artists").getJSONObject(0).getString("name").replace("\"", "");
+            JSONArray more = searchTracks("artist:\"" + artist + "\"", 10);
+            for (int i = 0; i < more.length(); i++) {
+                JSONObject t = more.optJSONObject(i);
+                if (t != null) uris.add(t.getString("uri"));
+            }
+        } catch (Exception ignored) {
+            // gagal cari lagu lain: tetap lanjut dengan hasil pencarian awal
+        }
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject t = items.optJSONObject(i);
+            if (t != null) uris.add(t.getString("uri"));
+        }
+        JSONArray list = new JSONArray();
+        int n = 0;
+        for (String u : uris) {
+            if (n++ >= 20) break;
+            list.put(u);
+        }
+        player("PUT", "/me/player/play", new JSONObject().put("uris", list).toString());
+        return label(first);
     }
 
     public String queueQuery(String q) throws Exception {
