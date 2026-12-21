@@ -193,6 +193,10 @@ public class VoiceService extends Service {
             // pengenal suara sering menulis "Cal" sebagai kal/call
             wakeSet.add("kal");
             wakeSet.add("call");
+            wakeSet.add("carl");
+            wakeSet.add("col");
+            wakeSet.add("cole");
+            wakeSet.add("kyle");
         }
     }
 
@@ -264,6 +268,10 @@ public class VoiceService extends Service {
         wakeStop = false;
         wakeFailed = false;
         notifyText("Ucapkan \"" + wakeLabel + "\", tunggu bunyi ting, lalu perintahmu");
+        try {
+            ensureRecognizer(); // siapkan pengenal suara lebih awal supaya perintah tidak menunggu
+        } catch (Throwable ignored) {
+        }
         final Model model = voskModel;
         wakeThread = new Thread(() -> runWakeLoop(model), "wake-loop");
         wakeThread.start();
@@ -341,8 +349,14 @@ public class VoiceService extends Service {
         state = ST_COMMAND;
         requestFocus();
         ding();
+        exec.execute(() -> {
+            try {
+                router.warm();
+            } catch (Throwable ignored) {
+            }
+        });
         notifyText("Mendengarkan perintah...");
-        main.postDelayed(beginRecognizer, 380); // beri waktu "ting" selesai supaya tidak ikut terekam
+        main.postDelayed(beginRecognizer, 200); // beri waktu "ting" selesai supaya tidak ikut terekam
     }
 
     private void beginCommandRecognizer() {
@@ -364,7 +378,7 @@ public class VoiceService extends Service {
         abandonFocus();
         if (!running) return;
         state = ST_WAKE;
-        main.postDelayed(this::startWakeLoop, 500);
+        main.postDelayed(this::startWakeLoop, 200);
     }
 
     private final RecognitionListener commandListener = new RecognitionListener() {
@@ -569,6 +583,9 @@ public class VoiceService extends Service {
         i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false);
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        // Akhiri rekaman lebih cepat setelah selesai bicara
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 700L);
         return i;
     }
 
