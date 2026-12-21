@@ -44,6 +44,7 @@
   .meta { margin:16px 4px 4px; min-height:3.2em; }
   #now { font-size:1.2rem; font-weight:700; line-height:1.25; letter-spacing:-.01em; overflow-wrap:anywhere; }
   #artist { color:var(--muted); margin-top:2px; font-size:.98rem; }
+  .splink { display:inline-block; margin-top:8px; font-size:.85rem; color:var(--muted); text-decoration:underline; text-underline-offset:3px; }
   .ctrl { display:flex; align-items:center; justify-content:center; gap:22px; margin-top:14px; }
   .ctrl button { background:none; color:var(--fg); width:56px; height:56px; border-radius:50%; display:grid; place-items:center; }
   .ctrl button:active { background:var(--panel); }
@@ -101,6 +102,7 @@
   <p>Hubungkan akun Spotify Premium kamu dulu.</p>
   <button class="big" id="loginBtn">Masuk dengan Spotify</button>
   <p class="hint">Buka aplikasi Spotify dan putar satu lagu sebentar supaya perangkatnya aktif.</p>
+  <p class="hint">Musik dan sampul berasal dari Spotify. Aplikasi ini tidak berafiliasi dengan Spotify.</p>
 </div>
 
 <!-- Layar utama -->
@@ -112,6 +114,7 @@
     <div class="meta">
       <div id="now">Belum ada lagu</div>
       <div id="artist">Ucapkan "Cal, putar ..." untuk mulai</div>
+      <a id="spLink" class="splink hidden" target="_blank" rel="noopener">Buka di Spotify</a>
     </div>
     <div class="ctrl">
       <button id="prevBtn" aria-label="Lagu sebelumnya"><svg viewBox="0 0 24 24"><path d="M6 6h2v12H6zM9.5 12 18 18V6z"/></svg></button>
@@ -166,6 +169,8 @@
       <p class="hint"><b>Perintah:</b> "putar", "jeda", "ganti", "sebelumnya", "putar [judul atau artis]", , "volume 50", atau bebas seperti "putar yang santai buat belajar".</p>
     </div>
   </details>
+
+  <p class="hint" style="text-align:center;margin-top:18px">Musik dan sampul lagu dari Spotify. Perintah yang kamu ucapkan dikirim ke AI; judul dan artis dari Spotify tidak dikirim.</p>
 
   <details>
     <summary>Catatan perintah</summary>
@@ -321,7 +326,9 @@ async function togglePlay() {
   else await actions.resume();
 }
 
-function setNow(title, artist, cover, playing) {
+function setNow(title, artist, cover, playing, url) {
+  const a = $("spLink");
+  if (url) { a.href = url; a.classList.remove("hidden"); } else { a.classList.add("hidden"); }
   $("now").textContent = title;
   $("artist").textContent = artist;
   $("playBtn").classList.toggle("playing", !!playing);
@@ -341,7 +348,7 @@ async function refreshNow() {
     if (s && s.item) {
       const imgs = (s.item.album && s.item.album.images) || [];
       const cover = imgs.length ? (imgs[1] || imgs[0]).url : "";
-      setNow(s.item.name, (s.item.artists || []).map((a) => a.name).join(", "), cover, s.is_playing);
+      setNow(s.item.name, (s.item.artists || []).map((a) => a.name).join(", "), cover, s.is_playing, s.item.external_urls && s.item.external_urls.spotify);
     } else {
       setNow("Belum ada lagu", 'Ucapkan "Cal, putar ..." untuk mulai', "", false);
     }

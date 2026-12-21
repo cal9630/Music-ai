@@ -1,6 +1,6 @@
 {
   "appId": "com.cal9630.musiksuara",
-  "appName": "Musik Suara",
+  "appName": "Cal",
   "webDir": "www",
   "server": {
     "url": "https://cal9630.github.io/Music-ai/",
