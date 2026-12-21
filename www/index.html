@@ -201,12 +201,22 @@ const actions = {
   next: () => player("POST", "/me/player/next"),
   prev: () => player("POST", "/me/player/previous"),
   volume: (n) => player("PUT", "/me/player/volume?volume_percent=" + Math.max(0, Math.min(100, n))),
+  // Memutar lagu terbaik lalu lagu lain dari artis yang sama, supaya musik tidak berhenti setelah satu lagu.
   async playQuery(q) {
-    const r = await api("GET", "/search?type=track&limit=1&q=" + encodeURIComponent(q));
-    const t = r.tracks.items[0];
-    if (!t) throw new Error('Lagu "' + q + '" tidak ditemukan');
-    await player("PUT", "/me/player/play", { uris: [t.uri] });
-    return t.name + " - " + t.artists[0].name;
+    const r = await api("GET", "/search?type=track&limit=10&q=" + encodeURIComponent(q));
+    const items = ((r.tracks && r.tracks.items) || []).filter(Boolean);
+    const first = items[0];
+    if (!first) throw new Error('Lagu "' + q + '" tidak ditemukan');
+    const uris = [first.uri];
+    const add = (list) => { for (const t of list) if (t && !uris.includes(t.uri) && uris.length < 20) uris.push(t.uri); };
+    try {
+      const artist = first.artists[0].name.replace(/"/g, "");
+      const r2 = await api("GET", "/search?type=track&limit=10&q=" + encodeURIComponent('artist:"' + artist + '"'));
+      add((r2.tracks && r2.tracks.items) || []);
+    } catch (_) { /* tetap lanjut dengan hasil pencarian awal */ }
+    add(items);
+    await player("PUT", "/me/player/play", { uris });
+    return first.name + " - " + first.artists[0].name;
   },
   async queueQuery(q) {
     const r = await api("GET", "/search?type=track&limit=1&q=" + encodeURIComponent(q));
