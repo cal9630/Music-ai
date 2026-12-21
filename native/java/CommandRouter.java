@@ -20,10 +20,26 @@ public class CommandRouter {
     // Alamat halaman web; Worker AI hanya menerima permintaan dari origin ini.
     private static final String ORIGIN = "https://cal9630.github.io";
 
+    // Kata yang menandakan permintaan bebas (suasana/aktivitas): butuh AI. Selain itu langsung cari lagunya.
+    private static final Pattern FREEFORM = Pattern.compile(
+            "\\b(yang|buat|untuk|santai|sedih|galau|semangat|tenang|belajar|kerja|tidur|olahraga|lari|masak|pagi|malam|"
+                    + "playlist|mood|vibe|suasana|mirip|seperti|chill|relax|study|workout|sleep|happy|sad|something|like)\\b");
+
     private final SpotifyApi api;
 
     public CommandRouter(Context ctx) {
         this.api = new SpotifyApi(ctx);
+    }
+
+    public void warm() {
+        api.warm();
+        String aiUrl = api.pref("aiUrl");
+        if (!aiUrl.isEmpty()) {
+            try {
+                api.request("GET", aiUrl, null, null, null, ORIGIN, 3000, 3000);
+            } catch (Exception ignored) {
+            }
+        }
     }
 
     public String handle(String raw, String lang) throws Exception {
@@ -47,6 +63,12 @@ public class CommandRouter {
             return "Lanjut memutar";
         }
 
+        // Jalur cepat: "putar <judul/artis>" yang jelas tidak perlu AI.
+        Matcher fast = B_PLAY.matcher(text);
+        if (fast.find() && !FREEFORM.matcher(text).find() && fast.group(1).split("\\s+").length <= 6) {
+            return "Memutar: " + api.playQuery(fast.group(1));
+        }
+
         String aiUrl = api.pref("aiUrl");
         if (!aiUrl.isEmpty()) {
             String r = viaAi(text, lang, aiUrl);
@@ -60,7 +82,7 @@ public class CommandRouter {
         JSONObject cmd;
         try {
             JSONObject body = new JSONObject().put("text", text).put("lang", lang);
-            SpotifyApi.Resp r = api.request("POST", aiUrl, body.toString(), "application/json", null, ORIGIN);
+            SpotifyApi.Resp r = api.request("POST", aiUrl, body.toString(), "application/json", null, ORIGIN, 4000, 6000);
             if (r.code != 200) return null;
             cmd = new JSONObject(r.body);
         } catch (Exception e) {

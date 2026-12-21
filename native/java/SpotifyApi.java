@@ -51,10 +51,15 @@ public class SpotifyApi {
 
     public Resp request(String method, String url, String body, String contentType, String bearer, String origin)
             throws IOException {
+        return request(method, url, body, contentType, bearer, origin, 10000, 15000);
+    }
+
+    public Resp request(String method, String url, String body, String contentType, String bearer, String origin,
+                        int connectMs, int readMs) throws IOException {
         HttpURLConnection c = (HttpURLConnection) new URL(url).openConnection();
         try {
-            c.setConnectTimeout(10000);
-            c.setReadTimeout(15000);
+            c.setConnectTimeout(connectMs);
+            c.setReadTimeout(readMs);
             c.setRequestMethod(method);
             if (bearer != null) c.setRequestProperty("Authorization", "Bearer " + bearer);
             if (origin != null) c.setRequestProperty("Origin", origin);
@@ -181,6 +186,14 @@ public class SpotifyApi {
     }
 
     // ---------- Aksi musik ----------
+    /** Dipanggil saat kata pemicu terdengar: menyiapkan token dan koneksi selagi pengguna bicara. */
+    public void warm() {
+        try {
+            api("GET", "/me/player", null);
+        } catch (Exception ignored) {
+        }
+    }
+
     public void resume() throws Exception {
         player("PUT", "/me/player/play", null);
     }
@@ -239,19 +252,22 @@ public class SpotifyApi {
 
         LinkedHashSet<String> uris = new LinkedHashSet<>();
         uris.add(first.getString("uri"));
-        try {
-            String artist = first.getJSONArray("artists").getJSONObject(0).getString("name").replace("\"", "");
-            JSONArray more = searchTracks("artist:\"" + artist + "\"", 10);
-            for (int i = 0; i < more.length(); i++) {
-                JSONObject t = more.optJSONObject(i);
-                if (t != null) uris.add(t.getString("uri"));
-            }
-        } catch (Exception ignored) {
-            // gagal cari lagu lain: tetap lanjut dengan hasil pencarian awal
-        }
         for (int i = 0; i < items.length(); i++) {
             JSONObject t = items.optJSONObject(i);
             if (t != null) uris.add(t.getString("uri"));
+        }
+        // Hasil pencarian sudah cukup untuk beberapa lagu: langsung putar tanpa pencarian kedua (lebih cepat).
+        if (uris.size() < 6) {
+            try {
+                String artist = first.getJSONArray("artists").getJSONObject(0).getString("name").replace("\"", "");
+                JSONArray more = searchTracks("artist:\"" + artist + "\"", 10);
+                for (int i = 0; i < more.length(); i++) {
+                    JSONObject t = more.optJSONObject(i);
+                    if (t != null) uris.add(t.getString("uri"));
+                }
+            } catch (Exception ignored) {
+                // gagal cari lagu lain: tetap lanjut dengan hasil pencarian awal
+            }
         }
         JSONArray list = new JSONArray();
         int n = 0;

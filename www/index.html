@@ -46,6 +46,7 @@
   .meta { margin:16px 4px 4px; min-height:3.2em; }
   #now { font-size:1.2rem; font-weight:700; line-height:1.25; letter-spacing:-.01em; overflow-wrap:anywhere; }
   #artist { color:var(--muted); margin-top:2px; font-size:.98rem; }
+  #album { color:var(--muted); opacity:.75; margin-top:2px; font-size:.85rem; }
   .splink { display:inline-block; margin-top:8px; font-size:.85rem; color:var(--muted); text-decoration:underline; text-underline-offset:3px; }
   .wave { display:flex; align-items:center; gap:3px; height:48px; margin:12px 4px 0; }
   .wave i { flex:1; height:calc(var(--h) * 1px); max-height:100%; border-radius:3px; background:var(--signal); opacity:.35; transition:opacity .4s; }
@@ -121,6 +122,7 @@
     <div class="meta">
       <div id="now">Belum ada lagu</div>
       <div id="artist">Ucapkan "Cal, putar ..." untuk mulai</div>
+      <div id="album"></div>
       <a id="spLink" class="splink hidden" target="_blank" rel="noopener">Buka di Spotify</a>
     </div>
     <div class="wave" id="wave" aria-hidden="true"><i style="--h:6;--d:0.00"></i><i style="--h:14;--d:0.13"></i><i style="--h:26;--d:0.26"></i><i style="--h:38;--d:0.39"></i><i style="--h:22;--d:0.52"></i><i style="--h:44;--d:0.65"></i><i style="--h:30;--d:0.78"></i><i style="--h:18;--d:0.91"></i><i style="--h:40;--d:1.04"></i><i style="--h:28;--d:0.07"></i><i style="--h:12;--d:0.20"></i><i style="--h:34;--d:0.33"></i><i style="--h:46;--d:0.46"></i><i style="--h:24;--d:0.59"></i><i style="--h:16;--d:0.72"></i><i style="--h:36;--d:0.85"></i><i style="--h:20;--d:0.98"></i><i style="--h:10;--d:0.01"></i><i style="--h:28;--d:0.14"></i><i style="--h:42;--d:0.27"></i><i style="--h:18;--d:0.40"></i><i style="--h:8;--d:0.53"></i><i style="--h:30;--d:0.66"></i><i style="--h:14;--d:0.79"></i></div>
@@ -334,7 +336,10 @@ async function togglePlay() {
   else await actions.resume();
 }
 
-function setNow(title, artist, cover, playing, url) {
+function refreshSoon() { setTimeout(refreshNow, 350); setTimeout(refreshNow, 1500); }
+
+function setNow(title, artist, cover, playing, url, album) {
+  $("album").textContent = album || "";
   const a = $("spLink");
   if (url) { a.href = url; a.classList.remove("hidden"); } else { a.classList.add("hidden"); }
   $("now").textContent = title;
@@ -356,10 +361,11 @@ async function refreshNow() {
     const s = await api("GET", "/me/player");
     if (s && s.item) {
       const imgs = (s.item.album && s.item.album.images) || [];
-      const cover = imgs.length ? (imgs[1] || imgs[0]).url : "";
-      setNow(s.item.name, (s.item.artists || []).map((a) => a.name).join(", "), cover, s.is_playing, s.item.external_urls && s.item.external_urls.spotify);
+      const cover = imgs.length ? imgs[0].url : ""; // gambar terbesar (640px) supaya jernih
+      setNow(s.item.name, (s.item.artists || []).map((a) => a.name).join(", "), cover, s.is_playing, s.item.external_urls && s.item.external_urls.spotify,
+        s.item.album ? [s.item.album.name, (s.item.album.release_date || "").slice(0, 4)].filter(Boolean).join(" - ") : "");
     } else {
-      setNow("Belum ada lagu", 'Ucapkan "Cal, putar ..." untuk mulai', "", false);
+      setNow("Belum ada lagu", 'Ucapkan "Cal, putar ..." untuk mulai', "", false, "", "");
     }
   } catch (e) { /* abaikan */ }
 }
@@ -423,7 +429,7 @@ async function handleCommand(raw) {
     else if (SIMPLE.resume.test(text)) { await actions.resume(); log("▶ Lanjut"); }
     else if (AI_URL) { await handleWithAI(raw); }
     else { return handleCommandBasic(raw); }
-    setTimeout(refreshNow, 800);
+    refreshSoon();
   } catch (e) {
     log("⚠ " + e.message);
   }
@@ -452,7 +458,7 @@ async function handleCommandBasic(raw) {
     } else {
       log("❓ Perintah belum dikenali");
     }
-    setTimeout(refreshNow, 800);
+    refreshSoon();
   } catch (e) {
     log("⚠ " + e.message);
   }
@@ -647,9 +653,9 @@ async function initVolume() {
 async function init() {
   $("loginBtn").onclick = login;
   $("logoutBtn").onclick = logout;
-  $("prevBtn").onclick = () => actions.prev().then(() => setTimeout(refreshNow, 800)).catch((e) => log("⚠ " + e.message));
-  $("nextBtn").onclick = () => actions.next().then(() => setTimeout(refreshNow, 800)).catch((e) => log("⚠ " + e.message));
-  $("playBtn").onclick = () => togglePlay().then(() => setTimeout(refreshNow, 800)).catch((e) => log("⚠ " + e.message));
+  $("prevBtn").onclick = () => actions.prev().then(() => refreshSoon()).catch((e) => log("⚠ " + e.message));
+  $("nextBtn").onclick = () => actions.next().then(() => refreshSoon()).catch((e) => log("⚠ " + e.message));
+  $("playBtn").onclick = () => togglePlay().then(() => refreshSoon()).catch((e) => log("⚠ " + e.message));
   $("micBtn").onclick = () => (listening ? stopListening() : startListening());
   $("langSel").onchange = () => { if (listening) { stopListening(); startListening(); } };
 
@@ -675,7 +681,8 @@ async function init() {
     $("loginView").classList.add("hidden");
     $("appView").classList.remove("hidden");
     refreshNow();
-    setInterval(refreshNow, 5000);
+    setInterval(() => { if (!document.hidden) refreshNow(); }, 2000);
+    document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshNow(); });
     await initBackground();
     initVolume();
   }
