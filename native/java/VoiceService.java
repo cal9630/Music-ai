@@ -609,9 +609,22 @@ public class VoiceService extends Service {
         }
     }
 
+    static void testDing(android.content.Context c) {
+        try {
+            int vol = c.getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getInt("dingVolume", 70);
+            if (vol <= 0) return;
+            final ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_MUSIC, Math.min(100, vol));
+            tg.startTone(ToneGenerator.TONE_PROP_ACK, 160);
+            new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(tg::release, 500);
+        } catch (Throwable ignored) {
+        }
+    }
+
     private void ding() {
         try {
-            final ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_MUSIC, 70);
+            int vol = getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getInt("dingVolume", 70);
+            if (vol <= 0) return;
+            final ToneGenerator tg = new ToneGenerator(AudioManager.STREAM_MUSIC, Math.min(100, vol));
             tg.startTone(ToneGenerator.TONE_PROP_ACK, 160);
             main.postDelayed(tg::release, 500);
         } catch (Throwable ignored) {
