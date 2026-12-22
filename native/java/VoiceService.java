@@ -103,6 +103,7 @@ public class VoiceService extends Service {
                 if (rec != null) rec.cancel();
             } catch (Exception ignored) {
             }
+            exec.execute(router::guardResume);
             backToWake();
         }
     };
@@ -197,6 +198,9 @@ public class VoiceService extends Service {
             wakeSet.add("col");
             wakeSet.add("cole");
             wakeSet.add("kyle");
+            wakeSet.add("kel");
+            wakeSet.add("cull");
+            wakeSet.add("cool");
         }
     }
 
@@ -296,6 +300,14 @@ public class VoiceService extends Service {
                 throw new IllegalStateException("Mikrofon tidak bisa dibuka");
             }
             rcg = new Recognizer(model, (float) SAMPLE_RATE, grammarJson());
+            // Peredam bising dan penguat otomatis bawaan HP, bila tersedia
+            try {
+                if (android.media.audiofx.NoiseSuppressor.isAvailable())
+                    android.media.audiofx.NoiseSuppressor.create(ar.getAudioSessionId());
+                if (android.media.audiofx.AutomaticGainControl.isAvailable())
+                    android.media.audiofx.AutomaticGainControl.create(ar.getAudioSessionId());
+            } catch (Throwable ignored) {
+            }
             ar.startRecording();
 
             short[] buf = new short[2048];
@@ -303,6 +315,11 @@ public class VoiceService extends Service {
                 int n = ar.read(buf, 0, buf.length);
                 if (n < 0) throw new IllegalStateException("Mikrofon error " + n);
                 if (n == 0) continue;
+                // Penguat suara 3x (dibatasi) supaya ucapan pelan tetap terdeteksi saat ada musik
+                for (int k = 0; k < n; k++) {
+                    int v = buf[k] * 3;
+                    buf[k] = (short) (v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
+                }
                 String text;
                 if (rcg.acceptWaveForm(buf, n)) {
                     text = new JSONObject(rcg.getResult()).optString("text", "");
@@ -356,7 +373,7 @@ public class VoiceService extends Service {
             }
         });
         notifyText("Mendengarkan perintah...");
-        main.postDelayed(beginRecognizer, 200); // beri waktu "ting" selesai supaya tidak ikut terekam
+        main.postDelayed(beginRecognizer, 60); // beri waktu "ting" selesai supaya tidak ikut terekam
     }
 
     private void beginCommandRecognizer() {
@@ -418,7 +435,13 @@ public class VoiceService extends Service {
                 String text = clean(list.get(0));
                 String rest = stripWake(text);
                 if (rest != null && !rest.isEmpty()) text = rest; // "cal putar ..." diucapkan ulang
-                if (!text.isEmpty()) runCommand(text);
+                if (!text.isEmpty()) {
+                    runCommand(text);
+                } else {
+                    exec.execute(router::guardResume);
+                }
+            } else {
+                exec.execute(router::guardResume);
             }
             backToWake();
         }
@@ -437,6 +460,7 @@ public class VoiceService extends Service {
             if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
                 notifyText("Tidak terdengar perintah. Ucapkan \"" + wakeLabel + "\" lagi.");
             }
+            exec.execute(router::guardResume);
             backToWake();
         }
     };
@@ -566,6 +590,7 @@ public class VoiceService extends Service {
                 String m = e.getMessage();
                 notifyText("Gagal: " + (m == null ? e.getClass().getSimpleName() : m));
             }
+            router.guardResume();
         });
     }
 
@@ -584,8 +609,8 @@ public class VoiceService extends Service {
         i.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
         i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
         // Akhiri rekaman lebih cepat setelah selesai bicara
-        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 900L);
-        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 700L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 750L);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 550L);
         return i;
     }
 

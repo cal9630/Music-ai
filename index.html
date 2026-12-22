@@ -15,12 +15,24 @@
     --cover:none;
   }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
-  html { background:var(--ink); }
+  html { background:radial-gradient(120% 60% at 50% -10%, #0f6b7a 0%, rgba(6,34,43,0) 70%) no-repeat, var(--ink); min-height:100%; }
   body { margin:0; min-height:100vh; font-family:"Segoe UI",Roboto,system-ui,sans-serif; color:var(--fg);
-         background:radial-gradient(120% 60% at 50% -10%, #0f6b7a 0%, rgba(6,34,43,0) 70%), var(--ink);
          padding:max(16px,env(safe-area-inset-top)) 16px max(24px,env(safe-area-inset-bottom)); position:relative; overflow-x:hidden; }
+  :root { --c1:#19c4c4; --c2:#3a7bd5; --c3:#7ff0e6; }
+  .aurora { position:fixed; inset:0; z-index:-1; overflow:hidden; pointer-events:none; }
+  .aurora i { position:absolute; width:90vmax; height:90vmax; border-radius:50%; filter:blur(70px); opacity:.42; will-change:transform;
+              transition:background 1.2s; }
+  .aurora i:nth-child(1) { background:radial-gradient(circle, var(--c1), transparent 62%); left:-45vmax; top:-40vmax; animation:drift1 26s ease-in-out infinite alternate; }
+  .aurora i:nth-child(2) { background:radial-gradient(circle, var(--c2), transparent 62%); right:-50vmax; top:12vh; animation:drift2 32s ease-in-out infinite alternate; }
+  .aurora i:nth-child(3) { background:radial-gradient(circle, var(--c3), transparent 62%); left:-20vmax; bottom:-55vmax; opacity:.30; animation:drift3 38s ease-in-out infinite alternate; }
+  @keyframes drift1 { to { transform:translate(38vmax, 22vmax) scale(1.15); } }
+  @keyframes drift2 { to { transform:translate(-34vmax, 30vmax) scale(.9); } }
+  @keyframes drift3 { to { transform:translate(30vmax, -26vmax) scale(1.2); } }
+  body.cal-on .aurora i { opacity:.6; }
+  body.cal-on .aurora i:nth-child(1) { animation-duration:14s; }
+  body.cal-on .aurora i:nth-child(2) { animation-duration:18s; }
   body::before { content:""; position:fixed; inset:-40px; background:var(--cover) center/cover no-repeat; filter:blur(60px) saturate(1.4);
-                 opacity:.35; z-index:-1; transition:opacity .6s; }
+                 opacity:.22; z-index:-2; transition:opacity .6s; }
   main { max-width:440px; margin-inline:auto; }
   button, select, input { font:inherit; color:inherit; }
   button { border:0; cursor:pointer; }
@@ -107,10 +119,11 @@
   .hint { font-size:.85rem; color:var(--muted); line-height:1.55; margin:0; }
   .hint b { color:var(--fg); font-weight:600; }
   #log { font-size:.82rem; color:var(--muted); max-height:180px; overflow:auto; white-space:pre-wrap; padding:0 18px 18px; }
-  @media (prefers-reduced-motion:reduce) { .lyrics { scroll-behavior:auto; } #bgBtn.on, .wave.live i { animation:none; } body::before { transition:none; } }
+  @media (prefers-reduced-motion:reduce) { .aurora i { animation:none !important; } .lyrics { scroll-behavior:auto; } #bgBtn.on, .wave.live i { animation:none; } body::before { transition:none; } }
 </style>
 </head>
 <body>
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
 <main>
 <header>
   <div class="brand">Cal Wave<span class="aib"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg>AI</span></div>
@@ -404,7 +417,42 @@ function showLast() {
   } catch (_) { /* abaikan */ }
 }
 
+// Warna latar mengikuti sampul lagu
+let tintFor = "";
+function tintFromCover(url) {
+  if (!url || url === tintFor) return;
+  tintFor = url;
+  const img = new Image();
+  img.crossOrigin = "anonymous";
+  img.onload = () => {
+    try {
+      const c = document.createElement("canvas"); c.width = c.height = 24;
+      const g = c.getContext("2d"); g.drawImage(img, 0, 0, 24, 24);
+      const d = g.getImageData(0, 0, 24, 24).data;
+      let r = 0, gr = 0, b = 0, wsum = 0;
+      for (let i = 0; i < d.length; i += 4) {
+        const mx = Math.max(d[i], d[i + 1], d[i + 2]), mn = Math.min(d[i], d[i + 1], d[i + 2]);
+        const w = 0.05 + (mx - mn) / 255; // piksel berwarna lebih berpengaruh
+        r += d[i] * w; gr += d[i + 1] * w; b += d[i + 2] * w; wsum += w;
+      }
+      r /= wsum; gr /= wsum; b /= wsum;
+      const mx = Math.max(r, gr, b) / 255, mn = Math.min(r, gr, b) / 255, dl = mx - mn;
+      let h = 0;
+      if (dl > 0.001) {
+        if (mx === r / 255) h = ((gr - b) / 255 / dl) % 6; else if (mx === gr / 255) h = (b - r) / 255 / dl + 2; else h = (r - gr) / 255 / dl + 4;
+        h = Math.round(h * 60); if (h < 0) h += 360;
+      } else { h = 180; }
+      const st = document.documentElement.style;
+      st.setProperty("--c1", "hsl(" + h + ",75%,48%)");
+      st.setProperty("--c2", "hsl(" + ((h + 50) % 360) + ",70%,45%)");
+      st.setProperty("--c3", "hsl(" + ((h + 320) % 360) + ",80%,60%)");
+    } catch (_) { /* gambar tidak bisa dibaca: pakai warna tema */ }
+  };
+  img.src = url;
+}
+
 function setNow(title, artist, cover, playing, url, album) {
+  tintFromCover(cover);
   $("album").textContent = album || "";
   const a = $("spLink");
   if (url) { a.href = url; a.classList.remove("hidden"); } else { a.classList.add("hidden"); }
@@ -742,6 +790,7 @@ const VoiceSvc = (() => {
 
 function setBgUI(on) {
   $("bgBtn").classList.toggle("on", on);
+  document.body.classList.toggle("cal-on", on);
   $("calTitle").textContent = on ? "Mode Cal aktif" : "Mode Cal mati";
   $("calSub").textContent = on
     ? 'Ucapkan "' + (($("wakeInput").value || "cal").trim() || "cal") + '", tunggu ting, lalu perintahmu. Ketuk untuk mematikan.'
