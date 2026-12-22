@@ -310,14 +310,15 @@ public class VoiceService extends Service {
             }
             ar.startRecording();
 
+            final int gain = getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getInt("wakeGain", 3);
             short[] buf = new short[2048];
             while (running && !wakeStop) {
                 int n = ar.read(buf, 0, buf.length);
                 if (n < 0) throw new IllegalStateException("Mikrofon error " + n);
                 if (n == 0) continue;
-                // Penguat suara 3x (dibatasi) supaya ucapan pelan tetap terdeteksi saat ada musik
+                // Penguat suara sesuai pengaturan perangkat (dibatasi) supaya ucapan pelan tetap terdeteksi saat ada musik
                 for (int k = 0; k < n; k++) {
-                    int v = buf[k] * 3;
+                    int v = buf[k] * gain;
                     buf[k] = (short) (v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
                 }
                 String text;

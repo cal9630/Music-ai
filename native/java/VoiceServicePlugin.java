@@ -5,6 +5,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.pm.PackageManager;
+import android.media.AudioDeviceInfo;
+import android.media.AudioManager;
 import android.os.Build;
 import android.provider.Settings;
 import androidx.core.content.ContextCompat;
@@ -143,6 +145,52 @@ public class VoiceServicePlugin extends Plugin {
     @PluginMethod
     public void testDing(PluginCall call) {
         VoiceService.testDing(getContext());
+        call.resolve();
+    }
+
+    /** Perangkat keluaran suara yang sedang dipakai: bluetooth, kabel, atau speaker HP. */
+    @PluginMethod
+    public void getRoute(PluginCall call) {
+        String type = "speaker";
+        String name = "Speaker HP";
+        try {
+            AudioManager am = (AudioManager) getContext().getSystemService(Context.AUDIO_SERVICE);
+            AudioDeviceInfo[] devs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+            AudioDeviceInfo bt = null;
+            AudioDeviceInfo wired = null;
+            for (AudioDeviceInfo d : devs) {
+                int t = d.getType();
+                if (t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                        || t == 26 /* BLE_HEADSET */ || t == 27 /* BLE_SPEAKER */ || t == 30 /* BLE_BROADCAST */) {
+                    if (bt == null || t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) bt = d;
+                } else if (t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                        || t == AudioDeviceInfo.TYPE_USB_HEADSET || t == AudioDeviceInfo.TYPE_USB_DEVICE) {
+                    wired = d;
+                }
+            }
+            AudioDeviceInfo pick = bt != null ? bt : wired;
+            if (pick != null) {
+                type = bt != null ? "bluetooth" : "wired";
+                CharSequence pn = pick.getProductName();
+                String n = pn == null ? "" : pn.toString().trim();
+                if (n.isEmpty() || n.equalsIgnoreCase(Build.MODEL)) n = bt != null ? "Bluetooth" : "Headset kabel";
+                name = n;
+            }
+        } catch (Throwable ignored) {
+            // tetap anggap speaker HP
+        }
+        JSObject ret = new JSObject();
+        ret.put("type", type);
+        ret.put("name", name);
+        ret.put("gain", prefs().getInt("wakeGain", 3));
+        call.resolve(ret);
+    }
+
+    /** Kepekaan Cal terhadap suara (penguat 1 sampai 6 kali). */
+    @PluginMethod
+    public void setWakeGain(PluginCall call) {
+        int g = Math.max(1, Math.min(6, call.getInt("gain", 3)));
+        prefs().edit().putInt("wakeGain", g).apply();
         call.resolve();
     }
 }

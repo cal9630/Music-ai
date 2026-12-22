@@ -252,10 +252,48 @@ public class SpotifyApi {
     }
 
     /** Memutar lagu terbaik lalu lagu lain dari artis yang sama, supaya musik tidak berhenti setelah satu lagu. */
+    private static java.util.Set<String> tokens(String s) {
+        java.util.Set<String> out = new java.util.HashSet<>();
+        for (String t : s.toLowerCase().replaceAll("[^\\p{L}\\p{N}]+", " ").trim().split("\\s+")) {
+            if (!t.isEmpty()) out.add(t);
+        }
+        return out;
+    }
+
+    /** Pilih hasil yang paling cocok dengan ucapan (judul dan artis), bukan sekadar urutan pertama. */
+    static JSONObject bestMatch(JSONArray items, String q) {
+        JSONObject best = null;
+        double bestScore = -1;
+        java.util.Set<String> qt = tokens(q);
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject t = items.optJSONObject(i);
+            if (t == null) continue;
+            if (best == null) best = t;
+            if (q.indexOf(':') >= 0 || qt.isEmpty()) continue; // pencarian khusus (artist:"..."): ikuti urutan Spotify
+            StringBuilder all = new StringBuilder(t.optString("name"));
+            JSONArray ar = t.optJSONArray("artists");
+            for (int k = 0; ar != null && k < ar.length(); k++) {
+                JSONObject a = ar.optJSONObject(k);
+                if (a != null) all.append(' ').append(a.optString("name"));
+            }
+            java.util.Set<String> at = tokens(all.toString());
+            java.util.Set<String> nt = tokens(t.optString("name"));
+            int hit = 0;
+            for (String w : qt) if (at.contains(w)) hit++;
+            int nameHit = 0;
+            for (String w : nt) if (qt.contains(w)) nameHit++;
+            double score = (double) hit / qt.size() + (nt.isEmpty() ? 0 : 0.3 * nameHit / nt.size());
+            if (score > bestScore) {
+                bestScore = score;
+                best = t;
+            }
+        }
+        return best;
+    }
+
     public String playQuery(String q) throws Exception {
         JSONArray items = searchTracks(q, 10);
-        JSONObject first = null;
-        for (int i = 0; i < items.length() && first == null; i++) first = items.optJSONObject(i);
+        JSONObject first = bestMatch(items, q);
         if (first == null) throw new Exception("Lagu \"" + q + "\" tidak ditemukan");
 
         LinkedHashSet<String> uris = new LinkedHashSet<>();
