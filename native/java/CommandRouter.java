@@ -15,6 +15,20 @@ public class CommandRouter {
 
     private static final Pattern B_PLAY = Pattern.compile("^(?:putar|play|setel|mainkan|pasang)\\s+(.+)");
     private static final Pattern B_QUEUE = Pattern.compile("^(?:antri|antre|queue|add)\\s+(.+)");
+    private static final String PLAY = "(?:putar|play|setel|mainkan|pasang)";
+    private static final Pattern RX_NEW_ARTIST_1 = Pattern.compile("^(?:" + PLAY
+            + "\\s+)?(?:lagu |album |rilisan )?(?:terbaru|rilis terbaru|rilis baru|paling baru|baru rilis|latest|newest)\\s+(?:dari\\s+|by\\s+)?(.+)$");
+    private static final Pattern RX_NEW_ARTIST_2 = Pattern.compile("^" + PLAY
+            + "\\s+(?:lagu |album )?(.+?)\\s+(?:terbaru|rilis terbaru|paling baru|baru rilis|latest)$");
+    private static final Pattern RX_POP_ARTIST_1 = Pattern.compile("^(?:" + PLAY
+            + "\\s+)?(?:lagu |hits )?(?:populer|terpopuler|popular|terbaik|top)\\s+(?:dari\\s+|by\\s+)?(.+)$");
+    private static final Pattern RX_POP_ARTIST_2 = Pattern.compile("^" + PLAY
+            + "\\s+(?:lagu )?(.+?)\\s+(?:populer|terpopuler|popular|terbaik|hits)$");
+    private static final Pattern RX_TRENDING = Pattern.compile("^(?:" + PLAY
+            + "\\s+)?(?:lagu |musik )?(?:yang )?(?:lagi |sedang )?(?:trending|viral|ramai|populer|terpopuler|popular|hits|top|tangga lagu|chart)(?: sekarang| saat ini| hari ini| indonesia)?$");
+    private static final Pattern RX_NEWS = Pattern.compile("^(?:" + PLAY
+            + "\\s+)?(?:lagu |musik )?(?:yang )?(?:rilis baru|terbaru|baru rilis|paling baru|new music|lagu baru)(?: sekarang| hari ini| indonesia)?$");
+
     private static final Pattern B_VOLUME = Pattern.compile("volume\\s+(\\d{1,3})");
 
     // Alamat halaman web; Worker AI hanya menerima permintaan dari origin ini.
@@ -61,6 +75,17 @@ public class CommandRouter {
         if (P_RESUME.matcher(text).matches()) {
             api.resume();
             return "Lanjut memutar";
+        }
+
+        // Rilis terbaru dan lagu populer (tanpa AI)
+        Matcher fm;
+        if (RX_TRENDING.matcher(text).matches()) return api.trending("top");
+        if (RX_NEWS.matcher(text).matches()) return api.trending("new");
+        if ((fm = RX_NEW_ARTIST_1.matcher(text)).find() || (fm = RX_NEW_ARTIST_2.matcher(text)).find()) {
+            return api.newestOf(fm.group(1));
+        }
+        if ((fm = RX_POP_ARTIST_1.matcher(text)).find() || (fm = RX_POP_ARTIST_2.matcher(text)).find()) {
+            return "Memutar: " + api.playQuery("artist:\"" + fm.group(1).replace("\"", "") + "\"");
         }
 
         // Jalur cepat: "putar <judul/artis>" yang jelas tidak perlu AI.
