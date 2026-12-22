@@ -31,8 +31,7 @@
   body.cal-on .aurora i { opacity:.6; }
   body.cal-on .aurora i:nth-child(1) { animation-duration:14s; }
   body.cal-on .aurora i:nth-child(2) { animation-duration:18s; }
-  body::before { content:""; position:fixed; inset:-40px; background:var(--cover) center/cover no-repeat; filter:blur(60px) saturate(1.4);
-                 opacity:.22; z-index:-2; transition:opacity .6s; }
+
   main { max-width:440px; margin-inline:auto; }
   button, select, input { font:inherit; color:inherit; }
   button { border:0; cursor:pointer; }
@@ -53,7 +52,7 @@
 
   /* Lagu */
   .player { padding:14px 14px 20px; }
-  .art { width:min(100%, 270px); margin-inline:auto; aspect-ratio:1; border-radius:16px; background:linear-gradient(135deg,#19c4c4,#0b4f6c); background-size:cover; background-position:center;
+  .art { width:min(100%, 270px); margin-inline:auto; aspect-ratio:1; border-radius:8px; background:linear-gradient(135deg,#19c4c4,#0b4f6c); background-size:cover; background-position:center;
          display:grid; place-items:center; box-shadow:0 18px 40px rgba(0,0,0,.45); overflow:hidden; }
   .art svg { width:34%; opacity:.35; }
   .art.has { background-image:var(--cover); }
@@ -62,7 +61,10 @@
   #now { font-size:1.2rem; font-weight:700; line-height:1.25; letter-spacing:-.01em; overflow-wrap:anywhere; }
   #artist { color:var(--muted); margin-top:2px; font-size:.98rem; }
   #album { color:var(--muted); opacity:.75; margin-top:2px; font-size:.85rem; }
-  .splink { display:inline-block; margin-top:8px; font-size:.85rem; color:var(--muted); text-decoration:underline; text-underline-offset:3px; }
+  .splink { display:inline-flex; align-items:center; gap:8px; margin-top:10px; font-size:.88rem; color:var(--fg); text-decoration:none; padding:6px 12px 6px 8px; border:1px solid var(--line); border-radius:99px; }
+  .splink img { width:24px; height:24px; display:block; }
+  .splogo { display:block; margin:0 auto 10px; height:auto; }
+  .sh-top .sp { width:24px; height:24px; flex:none; align-self:flex-start; }
   .wave { display:flex; align-items:center; gap:3px; height:48px; margin:12px 4px 0; }
   .wave i { flex:1; height:calc(var(--h) * 1px); max-height:100%; border-radius:3px; background:var(--signal); opacity:.35; transition:opacity .4s; }
   .wave.live i { opacity:1; animation:bar 1.1s ease-in-out infinite alternate; animation-delay:calc(var(--d) * -1s); }
@@ -134,7 +136,7 @@
   .row { display:flex; gap:12px; overflow-x:auto; padding:2px 2px 10px; scroll-snap-type:x proximity; scrollbar-width:none; }
   .row::-webkit-scrollbar { display:none; }
   .alb { flex:none; width:128px; background:none; text-align:left; color:var(--fg); scroll-snap-align:start; padding:0; }
-  .alb .cv { width:128px; height:128px; border-radius:14px; background:linear-gradient(135deg,#19c4c4,#0b4f6c) center/cover; box-shadow:0 8px 18px rgba(0,0,0,.35); }
+  .alb .cv { width:128px; height:128px; border-radius:4px; background:linear-gradient(135deg,#19c4c4,#0b4f6c) center/cover; box-shadow:0 8px 18px rgba(0,0,0,.35); }
   .alb b { display:block; margin-top:8px; font-size:.9rem; line-height:1.25; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
   .alb span { display:block; font-size:.78rem; color:var(--muted); margin-top:2px; }
   .tabs { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; gap:8px; padding:8px 16px max(10px, env(safe-area-inset-bottom));
@@ -156,7 +158,7 @@
                 padding:18px 18px max(22px, env(safe-area-inset-bottom)); animation:up .22s ease-out; }
   @keyframes up { from { transform:translateY(40px); opacity:0; } to { transform:none; opacity:1; } }
   .sh-top { display:flex; gap:14px; align-items:center; }
-  .sh-top .cv { width:84px; height:84px; border-radius:14px; background:linear-gradient(135deg,#19c4c4,#0b4f6c) center/cover; flex:none; }
+  .sh-top .cv { width:84px; height:84px; border-radius:4px; background:linear-gradient(135deg,#19c4c4,#0b4f6c) center/cover; flex:none; }
   .sh-top b { display:block; font-size:1.1rem; line-height:1.25; overflow-wrap:anywhere; }
   .sh-top span { color:var(--muted); font-size:.88rem; }
   .sh-acts { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:16px; }
@@ -175,7 +177,7 @@
   .cm form button { padding:0 16px; border-radius:12px; background:var(--signal); color:var(--ink); font-weight:700; }
   .toast { position:fixed; left:50%; top:16px; transform:translateX(-50%); max-width:86vw; background:#e9fffb; color:#06222b; padding:11px 16px; border-radius:14px; font-size:.9rem; z-index:30; box-shadow:0 8px 24px rgba(0,0,0,.4); }
   @media (prefers-reduced-motion:reduce) { .sheet-body { animation:none; } }
-  @media (prefers-reduced-motion:reduce) { .aurora i { animation:none !important; } .lyrics { scroll-behavior:auto; } #bgBtn.on, .wave.live i { animation:none; } body::before { transition:none; } }
+  @media (prefers-reduced-motion:reduce) { .aurora i { animation:none !important; } .lyrics { scroll-behavior:auto; } #bgBtn.on, .wave.live i { animation:none; }  }
 </style>
 </head>
 <body>
@@ -187,6 +189,7 @@
 
 <!-- Layar login -->
 <div id="loginView" class="card">
+  <img class="splogo" src="assets/spotify-logo.svg" width="120" alt="Spotify">
   <p>Hubungkan akun Spotify Premium kamu dulu.</p>
   <button class="big" id="loginBtn">Masuk dengan Spotify</button>
   <p class="hint">Buka aplikasi Spotify dan putar satu lagu sebentar supaya perangkatnya aktif.</p>
@@ -204,7 +207,7 @@
       <div id="now">Belum ada lagu</div>
       <div id="artist">Ucapkan "Cal, putar ..." untuk mulai</div>
       <div id="album"></div>
-      <a id="spLink" class="splink hidden" target="_blank" rel="noopener">Buka di Spotify</a>
+      <a id="spLink" class="splink hidden" target="_blank" rel="noopener"><img src="assets/spotify-icon.svg" alt="Spotify"><span>Putar di Spotify</span></a>
     </div>
     <div class="wave" id="wave" aria-hidden="true"><i style="--h:6;--d:0.00"></i><i style="--h:14;--d:0.13"></i><i style="--h:26;--d:0.26"></i><i style="--h:38;--d:0.39"></i><i style="--h:22;--d:0.52"></i><i style="--h:44;--d:0.65"></i><i style="--h:30;--d:0.78"></i><i style="--h:18;--d:0.91"></i><i style="--h:40;--d:1.04"></i><i style="--h:28;--d:0.07"></i><i style="--h:12;--d:0.20"></i><i style="--h:34;--d:0.33"></i><i style="--h:46;--d:0.46"></i><i style="--h:24;--d:0.59"></i><i style="--h:16;--d:0.72"></i><i style="--h:36;--d:0.85"></i><i style="--h:20;--d:0.98"></i><i style="--h:10;--d:0.01"></i><i style="--h:28;--d:0.14"></i><i style="--h:42;--d:0.27"></i><i style="--h:18;--d:0.40"></i><i style="--h:8;--d:0.53"></i><i style="--h:30;--d:0.66"></i><i style="--h:14;--d:0.79"></i></div>
     <div class="lyrics hidden" id="lyrics" aria-live="off"></div>
@@ -236,7 +239,8 @@
   <section id="albumsSec" class="hidden"><h2 class="sec" id="albumsTitle">Album lain</h2><div class="row" id="albumRow"></div></section>
   <section id="laterSec" class="hidden"><h2 class="sec">Putar nanti</h2><div class="row" id="laterRow"></div></section>
 
-  <p class="hint" style="text-align:center;margin-top:18px">Musik dan sampul lagu dari Spotify. Perintah yang kamu ucapkan dikirim ke AI; judul dan artis dari Spotify tidak dikirim ke AI. Untuk lirik, judul dan artis dikirim ke lrclib.net.</p>
+  <img class="splogo" src="assets/spotify-logo.svg" width="92" alt="Spotify" style="margin-top:22px">
+  <p class="hint" style="text-align:center;margin-top:0">Musik dan sampul lagu dari Spotify. Perintah yang kamu ucapkan dikirim ke AI; judul dan artis dari Spotify tidak dikirim ke AI. Untuk lirik, judul dan artis dikirim ke lrclib.net.</p>
 </div>
 
 <div id="pageProfile" class="hidden">
@@ -311,7 +315,7 @@
 <div class="sheet hidden" id="sheet" role="dialog" aria-modal="true" aria-label="Detail">
   <div class="sheet-bg" id="sheetBg"></div>
   <div class="sheet-body">
-    <div class="sh-top"><div class="cv" id="shCover"></div><div><b id="shTitle"></b><span id="shSub"></span></div></div>
+    <div class="sh-top"><div class="cv" id="shCover"></div><div style="flex:1;min-width:0"><b id="shTitle"></b><span id="shSub"></span></div><img class="sp" src="assets/spotify-icon.svg" alt="Spotify"></div>
     <div class="sh-acts">
       <button class="pri" id="shPlay">Putar</button>
       <button id="shLike">Suka</button>
