@@ -279,6 +279,96 @@ public class SpotifyApi {
         return label(first);
     }
 
+    /** Rilis terbaru seorang artis: putar lagu dari 2 album/single paling baru. */
+    public String newestOf(String name) throws Exception {
+        Resp a = api("GET", "/search?type=artist&limit=1&q=" + enc(name), null);
+        if (a.code >= 400) throw new Exception(errorMsg(a));
+        JSONArray artists = new JSONObject(a.body).getJSONObject("artists").getJSONArray("items");
+        JSONObject artist = null;
+        for (int i = 0; i < artists.length() && artist == null; i++) artist = artists.optJSONObject(i);
+        if (artist == null) return playQuery(name);
+
+        Resp r = api("GET", "/artists/" + artist.getString("id") + "/albums?include_groups=album,single&limit=10", null);
+        if (r.code >= 400) throw new Exception(errorMsg(r));
+        JSONArray items = new JSONObject(r.body).optJSONArray("items");
+        java.util.ArrayList<JSONObject> albums = new java.util.ArrayList<>();
+        if (items != null) {
+            for (int i = 0; i < items.length(); i++) {
+                JSONObject o = items.optJSONObject(i);
+                if (o != null) albums.add(o);
+            }
+        }
+        if (albums.isEmpty()) return playQuery(name);
+        java.util.Collections.sort(albums, (x, y) -> y.optString("release_date").compareTo(x.optString("release_date")));
+        JSONArray uris = new JSONArray();
+        for (int i = 0; i < albums.size() && i < 2; i++) {
+            Resp tr = api("GET", "/albums/" + albums.get(i).getString("id") + "/tracks?limit=30", null);
+            if (tr.code >= 400) continue;
+            JSONArray ti = new JSONObject(tr.body).optJSONArray("items");
+            for (int k = 0; ti != null && k < ti.length() && uris.length() < 25; k++) {
+                JSONObject t = ti.optJSONObject(k);
+                if (t != null) uris.put(t.getString("uri"));
+            }
+        }
+        if (uris.length() == 0) return playQuery(name);
+        player("PUT", "/me/player/play", new JSONObject().put("uris", uris).toString());
+        return "Terbaru: " + albums.get(0).optString("name") + " - " + artist.optString("name");
+    }
+
+    /** Lagu populer: playlist resmi Spotify kalau ada, kalau tidak lagu tahun ini; kind "new" memakai rilis baru. */
+    public String trending(String kind) throws Exception {
+        String[] queries = "new".equals(kind)
+                ? new String[]{"New Music Friday Indonesia", "Rilis Baru Indonesia"}
+                : new String[]{"Top 50 Indonesia", "Top Hits Indonesia"};
+        for (String q : queries) {
+            try {
+                Resp r = api("GET", "/search?type=playlist&limit=10&q=" + enc(q), null);
+                if (r.code >= 400) continue;
+                JSONArray items = new JSONObject(r.body).getJSONObject("playlists").getJSONArray("items");
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject p = items.optJSONObject(i); // bisa null
+                    if (p == null) continue;
+                    JSONObject owner = p.optJSONObject("owner");
+                    if (owner != null && "spotify".equals(owner.optString("id"))) {
+                        player("PUT", "/me/player/play", new JSONObject().put("context_uri", p.getString("uri")).toString());
+                        return "Playlist: " + p.optString("name", q);
+                    }
+                }
+            } catch (Exception ignored) {
+                // coba cara lain
+            }
+        }
+        if ("new".equals(kind)) {
+            try {
+                Resp r = api("GET", "/search?type=album&limit=5&q=" + enc("tag:new"), null);
+                if (r.code < 400) {
+                    JSONArray al = new JSONObject(r.body).getJSONObject("albums").getJSONArray("items");
+                    JSONArray uris = new JSONArray();
+                    int used = 0;
+                    for (int i = 0; i < al.length() && used < 2; i++) {
+                        JSONObject o = al.optJSONObject(i);
+                        if (o == null) continue;
+                        used++;
+                        Resp tr = api("GET", "/albums/" + o.getString("id") + "/tracks?limit=20", null);
+                        if (tr.code >= 400) continue;
+                        JSONArray ti = new JSONObject(tr.body).optJSONArray("items");
+                        for (int k = 0; ti != null && k < ti.length() && uris.length() < 20; k++) {
+                            JSONObject t = ti.optJSONObject(k);
+                            if (t != null) uris.put(t.getString("uri"));
+                        }
+                    }
+                    if (uris.length() > 0) {
+                        player("PUT", "/me/player/play", new JSONObject().put("uris", uris).toString());
+                        return "Rilis baru";
+                    }
+                }
+            } catch (Exception ignored) {
+                // lanjut ke cara terakhir
+            }
+        }
+        return playQuery("year:" + java.util.Calendar.getInstance().get(java.util.Calendar.YEAR));
+    }
+
     public String queueQuery(String q) throws Exception {
         JSONObject t = firstTrack(q);
         player("POST", "/me/player/queue?uri=" + enc(t.getString("uri")), null);
