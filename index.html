@@ -119,6 +119,62 @@
   .hint { font-size:.85rem; color:var(--muted); line-height:1.55; margin:0; }
   .hint b { color:var(--fg); font-weight:600; }
   #log { font-size:.82rem; color:var(--muted); max-height:180px; overflow:auto; white-space:pre-wrap; padding:0 18px 18px; }
+  main { padding-bottom:92px; }
+  header .brand { flex:1; }
+  .acts { display:flex; justify-content:space-around; margin-top:6px; }
+  .acts button { background:none; color:var(--muted); display:flex; flex-direction:column; align-items:center; gap:2px; font-size:.78rem; padding:8px 14px; border-radius:14px; min-width:72px; }
+  .acts button:active { background:var(--panel); }
+  .acts svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+  .acts .liked { color:#ff7aa2; }
+  .acts .liked svg { fill:currentColor; }
+  .chip { display:flex; align-items:center; gap:8px; margin-top:12px; padding:9px 14px; border-radius:99px; background:var(--panel); border:1px solid var(--line); font-size:.85rem; color:var(--muted); }
+  .chip svg { width:18px; height:18px; fill:var(--signal); flex:none; }
+  .chip b { color:var(--fg); font-weight:600; }
+  h2.sec { font-size:1.05rem; margin:22px 4px 10px; font-weight:700; letter-spacing:-.01em; }
+  .row { display:flex; gap:12px; overflow-x:auto; padding:2px 2px 10px; scroll-snap-type:x proximity; scrollbar-width:none; }
+  .row::-webkit-scrollbar { display:none; }
+  .alb { flex:none; width:128px; background:none; text-align:left; color:var(--fg); scroll-snap-align:start; padding:0; }
+  .alb .cv { width:128px; height:128px; border-radius:14px; background:linear-gradient(135deg,#19c4c4,#0b4f6c) center/cover; box-shadow:0 8px 18px rgba(0,0,0,.35); }
+  .alb b { display:block; margin-top:8px; font-size:.9rem; line-height:1.25; overflow:hidden; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; }
+  .alb span { display:block; font-size:.78rem; color:var(--muted); margin-top:2px; }
+  .tabs { position:fixed; left:0; right:0; bottom:0; display:flex; justify-content:center; gap:8px; padding:8px 16px max(10px, env(safe-area-inset-bottom));
+          background:rgba(6,34,43,.72); backdrop-filter:blur(16px); -webkit-backdrop-filter:blur(16px); border-top:1px solid var(--line); z-index:5; }
+  .tabs button { background:none; color:var(--muted); flex:1; max-width:180px; padding:8px; border-radius:14px; display:flex; flex-direction:column; align-items:center; gap:2px; font-size:.78rem; }
+  .tabs button[aria-current="page"] { color:var(--fg); background:var(--panel); }
+  .tabs svg { width:24px; height:24px; fill:currentColor; }
+  .prof { display:flex; align-items:center; gap:16px; }
+  .avatar { width:72px; height:72px; border-radius:50%; background:linear-gradient(135deg,#19c4c4,#0b4f6c) center/cover; display:grid; place-items:center; font-size:1.8rem; font-weight:700; flex:none; }
+  .prof b { font-size:1.2rem; display:block; }
+  .prof a { color:var(--muted); font-size:.85rem; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin-top:16px; text-align:center; }
+  .stats div { background:rgba(255,255,255,.06); border-radius:14px; padding:12px 4px; }
+  .stats b { display:block; font-size:1.3rem; }
+  .stats span { font-size:.76rem; color:var(--muted); }
+  .sheet { position:fixed; inset:0; z-index:20; display:flex; align-items:flex-end; justify-content:center; }
+  .sheet-bg { position:absolute; inset:0; background:rgba(0,0,0,.55); }
+  .sheet-body { position:relative; width:100%; max-width:440px; max-height:88vh; overflow-y:auto; background:#0c2f3a; border:1px solid var(--line); border-radius:24px 24px 0 0;
+                padding:18px 18px max(22px, env(safe-area-inset-bottom)); animation:up .22s ease-out; }
+  @keyframes up { from { transform:translateY(40px); opacity:0; } to { transform:none; opacity:1; } }
+  .sh-top { display:flex; gap:14px; align-items:center; }
+  .sh-top .cv { width:84px; height:84px; border-radius:14px; background:linear-gradient(135deg,#19c4c4,#0b4f6c) center/cover; flex:none; }
+  .sh-top b { display:block; font-size:1.1rem; line-height:1.25; overflow-wrap:anywhere; }
+  .sh-top span { color:var(--muted); font-size:.88rem; }
+  .sh-acts { display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:16px; }
+  .sh-acts button { padding:13px 8px; border-radius:14px; background:rgba(255,255,255,.09); border:1px solid var(--line); font-size:.92rem; }
+  .sh-acts button.pri { background:var(--fg); color:var(--ink); font-weight:700; grid-column:1/-1; }
+  .sh-acts button.on { color:#ff7aa2; border-color:#ff7aa2; }
+  .cm { margin-top:18px; }
+  .cm h3 { font-size:1rem; margin:0 0 4px; }
+  .cm .note { font-size:.78rem; color:var(--muted); margin:0 0 10px; }
+  .cm ul { list-style:none; margin:0 0 10px; padding:0; display:grid; gap:8px; }
+  .cm li { background:rgba(255,255,255,.07); border-radius:12px; padding:10px 12px; font-size:.92rem; display:flex; gap:10px; justify-content:space-between; align-items:flex-start; overflow-wrap:anywhere; }
+  .cm li small { display:block; color:var(--muted); font-size:.74rem; margin-top:2px; }
+  .cm li button { background:none; color:var(--muted); font-size:.8rem; padding:2px 4px; flex:none; }
+  .cm form { display:flex; gap:8px; }
+  .cm input { flex:1; min-width:0; }
+  .cm form button { padding:0 16px; border-radius:12px; background:var(--signal); color:var(--ink); font-weight:700; }
+  .toast { position:fixed; left:50%; top:16px; transform:translateX(-50%); max-width:86vw; background:#e9fffb; color:#06222b; padding:11px 16px; border-radius:14px; font-size:.9rem; z-index:30; box-shadow:0 8px 24px rgba(0,0,0,.4); }
+  @media (prefers-reduced-motion:reduce) { .sheet-body { animation:none; } }
   @media (prefers-reduced-motion:reduce) { .aurora i { animation:none !important; } .lyrics { scroll-behavior:auto; } #bgBtn.on, .wave.live i { animation:none; } body::before { transition:none; } }
 </style>
 </head>
@@ -127,7 +183,6 @@
 <main>
 <header>
   <div class="brand">Cal Wave<span class="aib"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg>AI</span></div>
-  <button id="logoutBtn">Keluar</button>
 </header>
 
 <!-- Layar login -->
@@ -140,6 +195,7 @@
 
 <!-- Layar utama -->
 <div id="appView" class="hidden">
+<div id="pageHome">
   <section class="card player">
     <div class="art" id="art">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
@@ -160,6 +216,11 @@
       </button>
       <button id="nextBtn" aria-label="Lagu berikutnya"><svg viewBox="0 0 24 24"><path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z"/></svg></button>
     </div>
+    <div class="acts">
+      <button id="likeBtn" aria-label="Suka"><svg viewBox="0 0 24 24"><path d="M12 20.5s-7.5-4.6-9.2-9.2C1.7 8 3.6 5 6.7 5c2 0 3.5 1.1 5.3 3 1.8-1.9 3.3-3 5.3-3 3.100 0 5 3 3.900 6.300C19.500 15.900 12 20.500 12 20.500z"/></svg><span>Suka</span></button>
+      <button id="cmtBtn" aria-label="Komentar"><svg viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></svg><span>Komentar</span></button>
+      <button id="shareBtn" aria-label="Bagikan"><svg viewBox="0 0 24 24"><path d="M12 15V3M7 8l5-5 5 5M5 13v7h14v-7"/></svg><span>Bagikan</span></button>
+    </div>
   </section>
 
   <!-- Hanya tampil di dalam aplikasi APK -->
@@ -168,9 +229,23 @@
     <div class="cal-text"><b id="calTitle">Mode Cal mati</b><span id="calSub">Ketuk untuk membiarkan Cal mendengarkan, bahkan saat layar mati.</span></div>
   </section>
 
+  <div class="chip hidden" id="routeChip"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h2v-8H5v-1a7 7 0 0 1 14 0v1h-2v8h2a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9z"/></svg><span id="routeTxt">Speaker HP</span></div>
+
   <button id="micBtn">Bicara sekarang</button>
 
-  <details id="setBox">
+  <section id="albumsSec" class="hidden"><h2 class="sec" id="albumsTitle">Album lain</h2><div class="row" id="albumRow"></div></section>
+  <section id="laterSec" class="hidden"><h2 class="sec">Putar nanti</h2><div class="row" id="laterRow"></div></section>
+
+  <p class="hint" style="text-align:center;margin-top:18px">Musik dan sampul lagu dari Spotify. Perintah yang kamu ucapkan dikirim ke AI; judul dan artis dari Spotify tidak dikirim ke AI. Untuk lirik, judul dan artis dikirim ke lrclib.net.</p>
+</div>
+
+<div id="pageProfile" class="hidden">
+  <section class="card">
+    <div class="prof"><div class="avatar" id="avatar">?</div><div><b id="profName">Pengguna Spotify</b><a id="profLink" class="hidden" target="_blank" rel="noopener">Lihat profil Spotify</a></div></div>
+    <div class="stats"><div><b id="stCmd">0</b><span>Perintah suara</span></div><div><b id="stLike">0</b><span>Disukai di sini</span></div><div><b id="stCmt">0</b><span>Komentar</span></div></div>
+  </section>
+
+  <details id="setBox" open>
     <summary>Pengaturan</summary>
     <div class="body">
       <label class="f" id="volRow">Volume musik <span class="val" id="volVal"></span>
@@ -179,7 +254,7 @@
         <input type="range" id="dingSlider" min="0" max="100" value="70"></label>
       <button class="btn2 apk-only hidden" id="dingTest">Coba bunyi ting</button>
       <label class="f" style="grid-template-columns:1fr auto">Tampilkan lirik lagu
-        <input type="checkbox" id="lyricsOn" checked style="width:22px;height:22px;accent-color:var(--signal)"></label>
+        <input type="checkbox" id="lyricsOn" checked style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
       <label class="f">Bahasa perintah
         <select id="langSel">
           <option value="id-ID">Bahasa Indonesia</option>
@@ -200,6 +275,16 @@
     </div>
   </details>
 
+  <details open id="devBox" class="apk-only hidden">
+    <summary>Perangkat suara</summary>
+    <div class="body">
+      <p class="hint" id="devInfo">Mendeteksi perangkat...</p>
+      <label class="f">Kepekaan Cal terhadap suaramu <span class="val" id="gainVal"></span>
+        <input type="range" id="gainSlider" min="1" max="6" step="1" value="3"></label>
+      <p class="hint">Volume musik, volume ting, dan kepekaan diingat untuk tiap perangkat. Saat kamu pindah dari speaker ke headset kabel atau Bluetooth, pengaturannya otomatis menyesuaikan. Naikkan kepekaan kalau Cal sulit mendengar, turunkan kalau Cal sering terpanggil sendiri.</p>
+    </div>
+  </details>
+
   <details>
     <summary>Cara pakai</summary>
     <div class="body">
@@ -208,14 +293,41 @@
     </div>
   </details>
 
-  <p class="hint" style="text-align:center;margin-top:18px">Musik dan sampul lagu dari Spotify. Perintah yang kamu ucapkan dikirim ke AI; judul dan artis dari Spotify tidak dikirim ke AI. Untuk lirik, judul dan artis dikirim ke lrclib.net.</p>
-
   <details>
     <summary>Catatan perintah</summary>
     <div id="log">Catatan perintah akan muncul di sini.</div>
   </details>
+
+  <button class="btn2" id="logoutBtn" style="margin-top:14px">Keluar dari akun Spotify</button>
+</div>
 </div>
 </main>
+
+<nav class="tabs hidden" id="tabs" aria-label="Menu">
+  <button id="tabHome" aria-current="page"><svg viewBox="0 0 24 24"><path d="M12 3 3 10v11h6v-6h6v6h6V10z"/></svg>Beranda</button>
+  <button id="tabProfile"><svg viewBox="0 0 24 24"><path d="M12 12a4.500 4.500 0 1 0 0-9 4.500 4.500 0 0 0 0 9zm0 2c-4 0-8 2-8 5v2h16v-2c0-3-4-5-8-5z"/></svg>Profil</button>
+</nav>
+
+<div class="sheet hidden" id="sheet" role="dialog" aria-modal="true" aria-label="Detail">
+  <div class="sheet-bg" id="sheetBg"></div>
+  <div class="sheet-body">
+    <div class="sh-top"><div class="cv" id="shCover"></div><div><b id="shTitle"></b><span id="shSub"></span></div></div>
+    <div class="sh-acts">
+      <button class="pri" id="shPlay">Putar</button>
+      <button id="shLike">Suka</button>
+      <button id="shLater">Putar nanti</button>
+      <button id="shShare">Bagikan</button>
+      <button id="shDl">Unduh offline</button>
+    </div>
+    <div class="cm">
+      <h3>Komentar</h3>
+      <p class="note">Komentar disimpan di HP ini saja dan tidak dilihat orang lain.</p>
+      <ul id="cmList"></ul>
+      <form id="cmForm"><input type="text" id="cmInput" maxlength="300" placeholder="Tulis komentar..." autocomplete="off"><button type="submit">Kirim</button></form>
+    </div>
+  </div>
+</div>
+<div class="toast hidden" id="toast"></div>
 
 <script>
 // =============== PENGATURAN: ganti baris ini ===============
@@ -224,7 +336,7 @@ const AI_URL = "https://musik-ai.projecttt9630.workers.dev";
 // =============================================================
 
 const REDIRECT_URI = window.location.origin + window.location.pathname;
-const SCOPES = "user-modify-playback-state user-read-playback-state user-read-currently-playing";
+const SCOPES = "user-modify-playback-state user-read-playback-state user-read-currently-playing user-library-modify user-library-read";
 const $ = (id) => document.getElementById(id);
 
 function log(msg) {
@@ -275,7 +387,7 @@ async function getToken() {
   return localStorage.getItem("access_token");
 }
 function logout() {
-  localStorage.clear();
+  ["access_token", "refresh_token", "expires_at", "verifier", "last_now"].forEach((k) => { try { localStorage.removeItem(k); } catch (_) { /* abaikan */ } });
   window.location.href = REDIRECT_URI;
 }
 
@@ -318,6 +430,25 @@ async function player(method, path, body) {
   }
 }
 
+// Pilih hasil pencarian yang paling cocok dengan ucapan (judul dan artis), bukan sekadar yang pertama
+function tokensOf(str) { return new Set(String(str).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, " ").trim().split(/\s+/).filter(Boolean)); }
+function bestMatch(items, q) {
+  const qt = tokensOf(q);
+  let best = null, bestScore = -1;
+  for (const t of items) {
+    if (!t) continue;
+    if (!best) best = t;
+    if (q.includes(":") || !qt.size) continue; // pencarian khusus: ikuti urutan Spotify
+    const at = tokensOf(t.name + " " + (t.artists || []).map((a) => a.name).join(" "));
+    const nt = tokensOf(t.name);
+    let hit = 0; qt.forEach((w) => { if (at.has(w)) hit++; });
+    let nameHit = 0; nt.forEach((w) => { if (qt.has(w)) nameHit++; });
+    const score = hit / qt.size + (nt.size ? 0.3 * nameHit / nt.size : 0);
+    if (score > bestScore) { bestScore = score; best = t; }
+  }
+  return best;
+}
+
 // ---------- Aksi musik ----------
 const actions = {
   resume: () => player("PUT", "/me/player/play"),
@@ -336,7 +467,7 @@ const actions = {
   async playQuery(q) {
     const r = await api("GET", "/search?type=track&limit=10&q=" + encodeURIComponent(q));
     const items = ((r.tracks && r.tracks.items) || []).filter(Boolean);
-    const first = items[0];
+    const first = bestMatch(items, q);
     if (!first) throw new Error('Lagu "' + q + '" tidak ditemukan');
     const uris = [first.uri];
     const add = (list) => { for (const t of list) if (t && !uris.includes(t.uri) && uris.length < 20) uris.push(t.uri); };
@@ -590,9 +721,19 @@ async function refreshNow() {
       const album = s.item.album ? [s.item.album.name, (s.item.album.release_date || "").slice(0, 4)].filter(Boolean).join(" - ") : "";
       setNow(s.item.name, artist, cover, s.is_playing, url, album);
       saveLast({ title: s.item.name, artist, cover, url, album });
+      const prevId = curTrack && curTrack.id;
+      curTrack = {
+        id: s.item.id, uri: s.item.uri, name: s.item.name, artist, cover, url,
+        year: ((s.item.album && s.item.album.release_date) || "").slice(0, 4),
+        artistId: s.item.artists && s.item.artists[0] && s.item.artists[0].id,
+        artistName: s.item.artists && s.item.artists[0] && s.item.artists[0].name,
+      };
+      if (prevId !== curTrack.id) { refreshLike(); }
+      loadAlbums(curTrack.artistId, curTrack.artistName);
     } else {
       setNow("Belum ada lagu", 'Ucapkan "Cal, putar ..." untuk mulai', "", false, "", "");
       loadLyricsFor(null);
+      curTrack = null;
     }
   } catch (e) { /* abaikan */ }
 }
@@ -670,6 +811,7 @@ async function handleFastPatterns(text) {
 }
 
 async function handleCommand(raw) {
+  bump("cmd");
   const text = raw.toLowerCase().trim().replace(/[.!?,]/g, "");
   log('🎤 "' + raw + '"');
   try {
@@ -879,6 +1021,7 @@ async function initVolume() {
   $("volSlider").oninput = () => {
     const n = Number($("volSlider").value);
     $("volVal").textContent = n + "%";
+    saveDevProfile({ volume: n });
     clearTimeout(timer);
     timer = setTimeout(() => actions.volume(n).catch((e) => log("⚠ " + e.message)), 150);
   };
@@ -890,6 +1033,7 @@ async function initVolume() {
       $("dingSlider").oninput = () => {
         const d = Number($("dingSlider").value);
         $("dingVal").textContent = d + "%";
+        saveDevProfile({ ding: d });
         VoiceSvc.setDingVolume({ volume: d }).catch(() => {});
       };
       $("dingTest").onclick = () => VoiceSvc.testDing().catch(() => {});
@@ -899,6 +1043,284 @@ async function initVolume() {
     }
   }
   $("volSlider").value = 50; $("volVal").textContent = "";
+}
+
+// ---------- Util kecil ----------
+function lsGet(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (_) { return d; } }
+function lsSet(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (_) { /* abaikan */ } }
+let toastTimer = null;
+function toast(msg) {
+  const t = $("toast");
+  t.textContent = msg; t.classList.remove("hidden");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.add("hidden"), 3400);
+}
+function bump(name) { const s = lsGet("stats", {}); s[name] = (s[name] || 0) + 1; lsSet("stats", s); }
+
+// ---------- Menu bawah dan profil ----------
+function showTab(name) {
+  $("pageHome").classList.toggle("hidden", name !== "home");
+  $("pageProfile").classList.toggle("hidden", name !== "profile");
+  $("tabHome").setAttribute("aria-current", name === "home" ? "page" : "false");
+  $("tabProfile").setAttribute("aria-current", name === "profile" ? "page" : "false");
+  if (name === "profile") { renderStats(); loadProfile(); }
+  window.scrollTo(0, 0);
+}
+function countComments() {
+  let n = 0;
+  try {
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith("cmts:")) n += (lsGet(k, []) || []).length;
+    }
+  } catch (_) { /* abaikan */ }
+  return n;
+}
+function renderStats() {
+  $("stCmd").textContent = (lsGet("stats", {}).cmd || 0);
+  $("stLike").textContent = (lsGet("liked", []) || []).length;
+  $("stCmt").textContent = countComments();
+}
+let profLoaded = false;
+async function loadProfile() {
+  if (profLoaded) return;
+  try {
+    const me = await api("GET", "/me");
+    const name = me.display_name || me.id || "Pengguna Spotify";
+    $("profName").textContent = name;
+    const img = me.images && me.images[0] && me.images[0].url;
+    if (img) { $("avatar").style.backgroundImage = 'url("' + img + '")'; $("avatar").textContent = ""; }
+    else { $("avatar").textContent = name.trim().charAt(0).toUpperCase() || "?"; }
+    const link = me.external_urls && me.external_urls.spotify;
+    if (link) { $("profLink").href = link; $("profLink").classList.remove("hidden"); }
+    profLoaded = true;
+  } catch (_) { /* profil tidak bisa dimuat: tampilkan bawaan */ }
+}
+
+// ---------- Album, suka, komentar, bagikan ----------
+let sheetItem = null;
+let curLiked = false;
+const albumCache = new Map();
+let albumsFor = "";
+
+function itemFromAlbum(al, artistName) {
+  const img = (al.images && (al.images[1] || al.images[0])) || null;
+  return { type: "album", id: al.id, uri: al.uri, name: al.name, artist: artistName || (al.artists || []).map((a) => a.name).join(", "),
+           cover: img ? img.url : "", url: al.external_urls && al.external_urls.spotify, year: (al.release_date || "").slice(0, 4) };
+}
+function makeCard(item) {
+  const b = document.createElement("button");
+  b.className = "alb";
+  const cv = document.createElement("div"); cv.className = "cv";
+  if (item.cover) cv.style.backgroundImage = 'url("' + item.cover + '")';
+  const t = document.createElement("b"); t.textContent = item.name;
+  const y = document.createElement("span"); y.textContent = [item.type === "album" ? "Album" : "Lagu", item.year].filter(Boolean).join(" - ");
+  b.append(cv, t, y);
+  b.onclick = () => openSheet(item);
+  return b;
+}
+function renderRow(rowId, secId, items) {
+  const row = $(rowId); row.innerHTML = "";
+  items.forEach((it) => row.appendChild(makeCard(it)));
+  $(secId).classList.toggle("hidden", !items.length);
+}
+async function loadAlbums(artistId, artistName) {
+  if (!artistId || artistId === albumsFor) return;
+  albumsFor = artistId;
+  let list = albumCache.get(artistId);
+  if (!list) {
+    try {
+      const r = await api("GET", "/artists/" + artistId + "/albums?include_groups=album,single&limit=10");
+      const seen = new Set();
+      list = (r.items || []).filter(Boolean).filter((a) => { const k = a.name.toLowerCase(); if (seen.has(k)) return false; seen.add(k); return true; })
+        .sort((x, y) => String(y.release_date).localeCompare(String(x.release_date)));
+      albumCache.set(artistId, list);
+    } catch (_) { albumsFor = ""; return; }
+  }
+  if (albumsFor !== artistId) return;
+  $("albumsTitle").textContent = "Album lain dari " + artistName;
+  renderRow("albumRow", "albumsSec", list.map((a) => itemFromAlbum(a, artistName)));
+}
+function renderLater() { renderRow("laterRow", "laterSec", lsGet("later", [])); }
+
+async function isLiked(uri) {
+  try {
+    const r = await api("GET", "/me/library/contains?uris=" + encodeURIComponent(uri));
+    return Array.isArray(r) ? !!r[0] : false;
+  } catch (_) { return false; }
+}
+function updateLikeUI() {
+  $("likeBtn").classList.toggle("liked", curLiked);
+  $("likeBtn").querySelector("span").textContent = curLiked ? "Disukai" : "Suka";
+}
+async function refreshLike() {
+  const id = curTrack && curTrack.id;
+  if (!curTrack) { curLiked = false; updateLikeUI(); return; }
+  const v = await isLiked(curTrack.uri);
+  if (curTrack && curTrack.id === id) { curLiked = v; updateLikeUI(); }
+}
+// Simpan atau hapus dari Perpustakaan Spotify. Mengembalikan status baru.
+async function setLiked(item, want) {
+  try {
+    await api(want ? "PUT" : "DELETE", "/me/library?uris=" + encodeURIComponent(item.uri));
+  } catch (e) {
+    if (e.status === 401 || e.status === 403) toast("Izin Perpustakaan belum ada. Keluar dari akun di Profil, lalu masuk lagi.");
+    else toast("Gagal: " + e.message);
+    return !want;
+  }
+  let liked = lsGet("liked", []);
+  liked = liked.filter((u) => u !== item.uri);
+  if (want) liked.push(item.uri);
+  lsSet("liked", liked);
+  toast(want ? "Disimpan ke Perpustakaan Spotify." : "Dihapus dari Perpustakaan.");
+  return want;
+}
+async function shareItem(item) {
+  const text = item.name + " - " + item.artist;
+  try {
+    if (navigator.share) { await navigator.share({ title: item.name, text, url: item.url || undefined }); return; }
+  } catch (e) { if (e && e.name === "AbortError") return; }
+  try { await navigator.clipboard.writeText(text + (item.url ? " " + item.url : "")); toast("Tautan disalin."); }
+  catch (_) { toast(item.url || text); }
+}
+function inLater(item) { return (lsGet("later", []) || []).some((x) => x.uri === item.uri); }
+function toggleLater(item) {
+  let l = lsGet("later", []) || [];
+  if (inLater(item)) { l = l.filter((x) => x.uri !== item.uri); toast("Dihapus dari Putar nanti."); }
+  else { l.unshift(item); l = l.slice(0, 30); toast("Ditambahkan ke Putar nanti."); }
+  lsSet("later", l); renderLater();
+}
+async function playItem(item) {
+  try {
+    await player("PUT", "/me/player/play", item.type === "album" ? { context_uri: item.uri } : { uris: [item.uri] });
+    toast("Memutar: " + item.name);
+    refreshSoon();
+  } catch (e) { toast("Gagal: " + e.message); }
+}
+
+function renderComments() {
+  const ul = $("cmList"); ul.innerHTML = "";
+  const list = lsGet("cmts:" + sheetItem.uri, []) || [];
+  if (!list.length) { const li = document.createElement("li"); li.textContent = "Belum ada komentar. Tulis yang pertama."; ul.appendChild(li); return; }
+  list.forEach((c, i) => {
+    const li = document.createElement("li");
+    const box = document.createElement("div");
+    box.textContent = c.t;
+    const sm = document.createElement("small"); sm.textContent = new Date(c.at).toLocaleString("id-ID", { dateStyle: "medium", timeStyle: "short" });
+    box.appendChild(sm);
+    const del = document.createElement("button"); del.textContent = "Hapus"; del.setAttribute("aria-label", "Hapus komentar");
+    del.onclick = () => { const l = lsGet("cmts:" + sheetItem.uri, []); l.splice(i, 1); lsSet("cmts:" + sheetItem.uri, l); renderComments(); };
+    li.append(box, del); ul.appendChild(li);
+  });
+}
+async function openSheet(item, focusComment) {
+  sheetItem = item;
+  $("shCover").style.backgroundImage = item.cover ? 'url("' + item.cover + '")' : "none";
+  $("shTitle").textContent = item.name;
+  $("shSub").textContent = [item.type === "album" ? "Album" : "Lagu", item.artist, item.year].filter(Boolean).join(" - ");
+  $("shPlay").textContent = item.type === "album" ? "Putar album" : "Putar lagu";
+  $("shLater").textContent = inLater(item) ? "Hapus dari Putar nanti" : "Putar nanti";
+  $("shLike").textContent = "Suka"; $("shLike").classList.remove("on");
+  renderComments();
+  $("sheet").classList.remove("hidden");
+  if (focusComment) setTimeout(() => $("cmInput").focus(), 250);
+  const v = await isLiked(item.uri);
+  if (sheetItem === item) { item._liked = v; $("shLike").classList.toggle("on", v); $("shLike").textContent = v ? "Disukai" : "Suka"; }
+}
+function closeSheet() { $("sheet").classList.add("hidden"); sheetItem = null; }
+
+function initSocial() {
+  $("tabHome").onclick = () => showTab("home");
+  $("tabProfile").onclick = () => showTab("profile");
+  $("tabs").classList.remove("hidden");
+  $("sheetBg").onclick = closeSheet;
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && sheetItem) closeSheet(); });
+  $("likeBtn").onclick = async () => {
+    if (!curTrack) return;
+    curLiked = await setLiked(curTrack, !curLiked); updateLikeUI();
+  };
+  $("shareBtn").onclick = () => curTrack && shareItem(curTrack);
+  $("cmtBtn").onclick = () => curTrack && openSheet({ type: "track", ...curTrack }, true);
+  $("shPlay").onclick = () => { const it = sheetItem; closeSheet(); if (it) playItem(it); };
+  $("shLike").onclick = async () => {
+    const it = sheetItem; if (!it) return;
+    const v = await setLiked(it, !it._liked);
+    it._liked = v;
+    if (sheetItem === it) { $("shLike").classList.toggle("on", v); $("shLike").textContent = v ? "Disukai" : "Suka"; }
+    if (curTrack && it.uri === curTrack.uri) { curLiked = v; updateLikeUI(); }
+  };
+  $("shLater").onclick = () => { if (!sheetItem) return; toggleLater(sheetItem); $("shLater").textContent = inLater(sheetItem) ? "Hapus dari Putar nanti" : "Putar nanti"; };
+  $("shShare").onclick = () => sheetItem && shareItem(sheetItem);
+  $("shDl").onclick = () => {
+    if (!sheetItem) return;
+    toast("Unduhan offline hanya bisa lewat aplikasi Spotify (Premium). Membuka Spotify...");
+    if (sheetItem.url) setTimeout(() => window.open(sheetItem.url, "_blank"), 900);
+  };
+  $("cmForm").onsubmit = (e) => {
+    e.preventDefault();
+    const t = $("cmInput").value.trim();
+    if (!t || !sheetItem) return;
+    const l = lsGet("cmts:" + sheetItem.uri, []) || [];
+    l.push({ t, at: Date.now() });
+    lsSet("cmts:" + sheetItem.uri, l);
+    $("cmInput").value = ""; renderComments(); renderStats();
+  };
+  renderLater();
+}
+
+// ---------- Perangkat suara (headset kabel, Bluetooth, speaker) ----------
+let route = { key: "", type: "speaker", name: "Speaker HP" };
+const DEFAULT_GAIN = { speaker: 4, wired: 3, bluetooth: 3 };
+function devProfiles() { return lsGet("dev_profiles", {}) || {}; }
+function saveDevProfile(patch) {
+  if (!route.key) return;
+  const p = devProfiles(); p[route.key] = Object.assign({}, p[route.key] || {}, patch); lsSet("dev_profiles", p);
+}
+function routeLabel(t) { return t === "bluetooth" ? "Bluetooth" : t === "wired" ? "Headset kabel" : "Speaker HP"; }
+function updateRouteUI() {
+  const label = routeLabel(route.type);
+  $("routeTxt").textContent = route.type === "speaker" ? "Speaker HP" : route.name + " (" + label + ")";
+  $("routeChip").classList.remove("hidden");
+  $("devBox").classList.remove("hidden");
+  $("devInfo").textContent = "Sedang dipakai: " + (route.type === "speaker" ? "speaker HP" : route.name + " (" + label + ")") + ". " +
+    (route.type === "bluetooth" ? "Cal mendengarkan lewat mikrofon HP supaya kualitas musik Bluetooth tetap bagus."
+      : route.type === "wired" ? "Cal biasanya mendengarkan lewat mikrofon headset kabel kalau ada, jika tidak lewat mikrofon HP."
+      : "Cal mendengarkan lewat mikrofon HP; suara musik dari speaker bisa ikut terdengar, jadi kepekaan dibuat lebih tinggi.");
+}
+function setGainUI(g) { $("gainSlider").value = g; $("gainVal").textContent = g + "x"; }
+async function applyDevProfile() {
+  const pr = devProfiles()[route.key] || {};
+  const gain = pr.gain != null ? pr.gain : DEFAULT_GAIN[route.type] || 3;
+  setGainUI(gain);
+  try { await VoiceSvc.setWakeGain({ gain }); } catch (_) { /* abaikan */ }
+  if (pr.volume != null) { try { await actions.volume(pr.volume); } catch (_) { /* abaikan */ } }
+  if (pr.ding != null) {
+    $("dingSlider").value = pr.ding; $("dingVal").textContent = pr.ding + "%";
+    try { await VoiceSvc.setDingVolume({ volume: pr.ding }); } catch (_) { /* abaikan */ }
+  }
+}
+async function pollRoute() {
+  if (!VoiceSvc) return;
+  try {
+    const r = await VoiceSvc.getRoute();
+    const key = r.type + ":" + r.name;
+    const changed = key !== route.key;
+    route = { key, type: r.type, name: r.name };
+    updateRouteUI();
+    if (changed) { await applyDevProfile(); if (route.key && !firstRoute) toast("Perangkat: " + (r.type === "speaker" ? "Speaker HP" : r.name) + ". Pengaturan disesuaikan."); firstRoute = false; }
+  } catch (_) { /* APK lama tanpa getRoute */ }
+}
+let firstRoute = true;
+function initRoute() {
+  if (!VoiceSvc) return;
+  $("gainSlider").oninput = () => {
+    const g = Number($("gainSlider").value); setGainUI(g);
+    saveDevProfile({ gain: g });
+    VoiceSvc.setWakeGain({ gain: g }).catch(() => {});
+  };
+  pollRoute();
+  setInterval(() => { if (!document.hidden) pollRoute(); }, 4000);
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) pollRoute(); });
 }
 
 // ---------- Mulai ----------
@@ -932,6 +1354,7 @@ async function init() {
   if (localStorage.getItem("access_token")) {
     $("loginView").classList.add("hidden");
     $("appView").classList.remove("hidden");
+    initSocial();
     showLast();      // tampilkan lagu terakhir seketika, sebelum jaringan menjawab
     refreshNow();
     $("lyricsOn").checked = lyricsEnabled();
@@ -943,6 +1366,7 @@ async function init() {
     document.addEventListener("visibilitychange", () => { if (!document.hidden) refreshNow(); });
     initVolume();           // berjalan bersamaan, tidak saling menunggu
     await initBackground();
+    initRoute();
   }
 }
 init();
