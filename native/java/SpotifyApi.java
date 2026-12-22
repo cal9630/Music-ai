@@ -186,12 +186,20 @@ public class SpotifyApi {
     }
 
     // ---------- Aksi musik ----------
-    /** Dipanggil saat kata pemicu terdengar: menyiapkan token dan koneksi selagi pengguna bicara. */
-    public void warm() {
+    /** Dipanggil saat kata pemicu terdengar: menyiapkan token dan koneksi, dan mencatat apakah musik sedang main. */
+    public boolean warm() {
+        return isPlaying();
+    }
+
+    public boolean isPlaying() {
         try {
-            api("GET", "/me/player", null);
+            Resp r = api("GET", "/me/player", null);
+            if (r.code == 200 && r.body != null && !r.body.trim().isEmpty()) {
+                return new JSONObject(r.body).optBoolean("is_playing", false);
+            }
         } catch (Exception ignored) {
         }
+        return false;
     }
 
     public void resume() throws Exception {

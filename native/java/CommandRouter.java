@@ -45,12 +45,40 @@ public class CommandRouter {
         this.api = new SpotifyApi(ctx);
     }
 
+    // Status untuk menjaga musik tidak mati sendiri saat Cal mendengarkan
+    private volatile boolean wasPlaying = false;
+    private volatile boolean userPaused = false;
+
+    private void markPaused() throws Exception {
+        userPaused = true;
+        api.pause();
+    }
+
+    /** Setelah Cal selesai mendengar: kalau musik tadi main lalu berhenti sendiri (bukan karena perintah jeda), lanjutkan. */
+    public void guardResume() {
+        boolean should = wasPlaying && !userPaused;
+        wasPlaying = false;
+        if (!should) return;
+        for (int i = 0; i < 3; i++) {
+            try {
+                Thread.sleep(i == 0 ? 700 : 600);
+            } catch (InterruptedException ignored) {
+            }
+            if (api.isPlaying()) return;
+            try {
+                api.resume();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     public void warm() {
-        api.warm();
+        userPaused = false;
+        wasPlaying = api.warm();
         String aiUrl = api.pref("aiUrl");
         if (!aiUrl.isEmpty()) {
             try {
-                api.request("GET", aiUrl, null, null, null, ORIGIN, 3000, 3000);
+                api.request("GET", aiUrl, null, null, null, ORIGIN, 1500, 1500);
             } catch (Exception ignored) {
             }
         }
@@ -61,7 +89,7 @@ public class CommandRouter {
         if (text.isEmpty()) return "Perintah kosong";
 
         if (P_PAUSE.matcher(text).matches()) {
-            api.pause();
+            markPaused();
             return "Jeda";
         }
         if (P_NEXT.matcher(text).matches()) {
@@ -124,7 +152,7 @@ public class CommandRouter {
                 if (query.isEmpty()) return "Belum paham maksudnya";
                 return "Antrean: " + api.queueQuery(query);
             case "pause":
-                api.pause();
+                markPaused();
                 return "Jeda";
             case "resume":
                 api.resume();
