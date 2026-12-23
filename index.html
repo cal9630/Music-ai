@@ -824,8 +824,71 @@ const RX_NEWS = new RegExp("^(?:" + PLAY + "\\s+)?(?:lagu |musik )?(?:yang )?(?:
 const RX_VOL_WORD = /\b(volume|suara)\b/, RX_VOL_STRONG = /\b(keraskan|pelankan|kecilkan|louder|quieter|lebih keras|lebih pelan)\b/;
 const RX_VOL_UP = /\b(naik|naikkan|naikin|tambah|tambahin|tambahkan|besar|besarkan|perbesar|keras|keraskan|up|increase|raise|louder)\b/;
 const RX_VOL_DOWN = /\b(turun|turunkan|turunin|kurang|kurangi|kecil|kecilkan|perkecil|pelan|pelankan|down|decrease|lower|quieter|softer)\b/;
+
+const RX_X = {
+  duration: /(\d{1,3})\s*(menit|jam|detik|minute|minutes|hour|hours|second|seconds)/,
+  timerWord: /\b(timer|matikan|mati|berhenti|hentikan|stop|sleep|tidur|tidurkan)\b/,
+  cancel: /\b(batal|batalkan|hapus|cancel)\b.*\btimer\b|\btimer\b.*\b(batal|batalkan|cancel)\b/,
+  repWord: /\b(terus|selalu|repeat|loop|berulang)\b/,
+  repAll: /\b(playlist|album|semua|daftar)\b/,
+  off: /\b(matikan|mati|jangan|tanpa|off|stop|hentikan|batal)\b/,
+  restart: /\b(ulangi|ulang|replay|restart)\b|\bdari awal\b|\bawal lagi\b/,
+  shuffle: /\b(acak|shuffle)\b/,
+  seek: /\b(maju|mundur|majukan|mundurkan)\b/,
+  like: /\b(suka|like|simpan|favorit)\b/,
+  notLike: /\b(tidak|gak|nggak|ga|jangan|hapus|batal|unlike)\b/,
+};
+let sleepTimerId = null;
+async function extraCommands(text) {
+  if (/^(putar|play|setel|mainkan|pasang|antre|tambah ke antrean)\s/.test(text) && !/^(putar|play) ulang( lagu)?( ini)?$/.test(text)) return null;
+  const d = text.match(RX_X.duration);
+  if (RX_X.cancel.test(text)) {
+    clearTimeout(sleepTimerId);
+    if (VoiceSvc && VoiceSvc.setSleepTimer) VoiceSvc.setSleepTimer({ minutes: 0 }).catch(() => {});
+    return "⏲ Timer tidur dibatalkan";
+  }
+  if (d && RX_X.timerWord.test(text) && !RX_X.seek.test(text)) {
+    let n = Number(d[1]); const u = d[2];
+    if (u.startsWith("jam") || u.startsWith("hour")) n *= 60;
+    else if (u.startsWith("detik") || u.startsWith("second")) n = Math.max(1, Math.floor(n / 60));
+    clearTimeout(sleepTimerId);
+    if (VoiceSvc && VoiceSvc.setSleepTimer) await VoiceSvc.setSleepTimer({ minutes: n });
+    else sleepTimerId = setTimeout(() => { actions.pause().catch(() => {}); }, n * 60000);
+    return "⏲ Musik berhenti " + n + " menit lagi";
+  }
+  if (RX_X.shuffle.test(text)) {
+    const on = !RX_X.off.test(text);
+    await player("PUT", "/me/player/shuffle?state=" + on);
+    return on ? "🔀 Acak menyala" : "🔀 Acak mati";
+  }
+  if (RX_X.restart.test(text) || RX_X.repWord.test(text)) {
+    if (RX_X.repWord.test(text) || RX_X.repAll.test(text) || RX_X.off.test(text)) {
+      const mode = RX_X.off.test(text) ? "off" : RX_X.repAll.test(text) ? "context" : "track";
+      await player("PUT", "/me/player/repeat?state=" + mode);
+      return mode === "off" ? "🔁 Ulang mati" : mode === "context" ? "🔁 Mengulang daftar putar" : "🔂 Mengulang lagu ini";
+    }
+    await player("PUT", "/me/player/seek?position_ms=0");
+    return "⏮ Lagu diulang dari awal";
+  }
+  if (RX_X.seek.test(text)) {
+    const fwd = text.includes("maju");
+    let secs = fwd ? 30 : 10;
+    if (d) { const n = Number(d[1]); const u = d[2]; secs = u.startsWith("menit") || u.startsWith("minute") ? n * 60 : u.startsWith("jam") || u.startsWith("hour") ? n * 3600 : n; }
+    const st = await api("GET", "/me/player");
+    if (!st || st.progress_ms == null) throw new Error("Tidak ada lagu yang sedang diputar");
+    await player("PUT", "/me/player/seek?position_ms=" + Math.max(0, st.progress_ms + (fwd ? 1 : -1) * secs * 1000));
+    return (fwd ? "⏩ Maju " : "⏪ Mundur ") + secs + " detik";
+  }
+  if (RX_X.like.test(text) && !RX_X.notLike.test(text) && (text.includes("lagu") || text.includes("ini"))) {
+    if (!curTrack) throw new Error("Tidak ada lagu yang sedang diputar");
+    await setLiked(curTrack, true);
+    return "💚 Disukai: " + curTrack.name;
+  }
+  return null;
+}
 async function handleFastPatterns(text) {
   let m;
+  { const x = await extraCommands(text); if (x) return x; }
   if (!/^(putar|play|setel|mainkan|pasang)\s/.test(text) && !/\d/.test(text) && (RX_VOL_WORD.test(text) || RX_VOL_STRONG.test(text))) {
     const up = RX_VOL_UP.test(text), down = RX_VOL_DOWN.test(text);
     if (up !== down) {

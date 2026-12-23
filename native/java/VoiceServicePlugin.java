@@ -224,4 +224,12 @@ public class VoiceServicePlugin extends Plugin {
         ret.put("status", VoiceService.micStatus);
         call.resolve(ret);
     }
+
+    /** Pengatur tidur: minutes 0 membatalkan. */
+    @PluginMethod
+    public void setSleepTimer(PluginCall call) {
+        int m = Math.max(0, Math.min(600, call.getInt("minutes", 0)));
+        SleepTimer.set(getContext(), m);
+        call.resolve();
+    }
 }

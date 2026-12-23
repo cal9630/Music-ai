@@ -36,6 +36,19 @@ public class CommandRouter {
             "\\b(turun|turunkan|turunin|kurang|kurangi|kecil|kecilkan|perkecil|pelan|pelankan|down|decrease|lower|quieter|softer)\\b");
     private static final Pattern VOL_STRONG = Pattern.compile(
             "\\b(keraskan|pelankan|kecilkan|louder|quieter|lebih keras|lebih pelan)\\b");
+    private static final Pattern X_DURATION = Pattern.compile(
+            "(\\d{1,3})\\s*(menit|jam|detik|minute|minutes|hour|hours|second|seconds)");
+    private static final Pattern X_TIMER_WORD = Pattern.compile(
+            "\\b(timer|matikan|mati|berhenti|hentikan|stop|sleep|tidur|tidurkan)\\b");
+    private static final Pattern X_CANCEL = Pattern.compile("\\b(batal|batalkan|hapus|cancel)\\b.*\\btimer\\b|\\btimer\\b.*\\b(batal|batalkan|cancel)\\b");
+    private static final Pattern X_REPEAT_WORD = Pattern.compile("\\b(terus|selalu|repeat|loop|berulang)\\b");
+    private static final Pattern X_REPEAT_ALL = Pattern.compile("\\b(playlist|album|semua|daftar)\\b");
+    private static final Pattern X_OFFWORD = Pattern.compile("\\b(matikan|mati|jangan|tanpa|off|stop|hentikan|batal)\\b");
+    private static final Pattern X_RESTART = Pattern.compile("\\b(ulangi|ulang|replay|restart)\\b|\\bdari awal\\b|\\bawal lagi\\b");
+    private static final Pattern X_SHUFFLE = Pattern.compile("\\b(acak|shuffle)\\b");
+    private static final Pattern X_SEEK = Pattern.compile("\\b(maju|mundur|majukan|mundurkan)\\b");
+    private static final Pattern X_LIKE = Pattern.compile("\\b(suka|like|simpan|favorit)\\b");
+    private static final Pattern X_NOT_LIKE = Pattern.compile("\\b(tidak|gak|nggak|ga|jangan|hapus|batal|unlike)\\b");
     private static final Pattern B_VOLUME = Pattern.compile("volume\\s+(\\d{1,3})");
 
     // Alamat halaman web; Worker AI hanya menerima permintaan dari origin ini.
@@ -47,8 +60,10 @@ public class CommandRouter {
                     + "playlist|mood|vibe|suasana|mirip|seperti|chill|relax|study|workout|sleep|happy|sad|something|like)\\b");
 
     private final SpotifyApi api;
+    private final Context ctx;
 
     public CommandRouter(Context ctx) {
+        this.ctx = ctx.getApplicationContext();
         this.api = new SpotifyApi(ctx);
     }
 
@@ -87,6 +102,71 @@ public class CommandRouter {
             if (api.trackEnded()) api.playQuery(q);
         } catch (Exception ignored) {
         }
+    }
+
+    private static int toMinutes(int n, String unit) {
+        if (unit.startsWith("jam") || unit.startsWith("hour")) return n * 60;
+        if (unit.startsWith("detik") || unit.startsWith("second")) return Math.max(1, n / 60);
+        return n;
+    }
+
+    /** Perintah tambahan yang tidak perlu AI: pengatur tidur, ulangi, acak, maju/mundur, suka. Null bila bukan. */
+    private String extras(String text) throws Exception {
+        if ((B_PLAY.matcher(text).find() && !text.matches("^(putar|play) ulang( lagu)?( ini)?$"))
+                || B_QUEUE.matcher(text).find()) return null;
+        Matcher d = X_DURATION.matcher(text);
+
+        if (X_CANCEL.matcher(text).find()) {
+            SleepTimer.cancel();
+            return "Timer tidur dibatalkan";
+        }
+        if (d.find() && X_TIMER_WORD.matcher(text).find() && !X_SEEK.matcher(text).find()) {
+            int mins = toMinutes(Integer.parseInt(d.group(1)), d.group(2));
+            SleepTimer.set(ctx, mins);
+            return "Musik berhenti " + mins + " menit lagi";
+        }
+        if (X_SHUFFLE.matcher(text).find()) {
+            boolean on = !X_OFFWORD.matcher(text).find();
+            api.shuffle(on);
+            return on ? "Acak menyala" : "Acak mati";
+        }
+        if (X_RESTART.matcher(text).find() || X_REPEAT_WORD.matcher(text).find()) {
+            boolean rep = X_REPEAT_WORD.matcher(text).find() || X_REPEAT_ALL.matcher(text).find()
+                    || X_OFFWORD.matcher(text).find();
+            if (rep) {
+                if (X_OFFWORD.matcher(text).find()) {
+                    api.repeat("off");
+                    return "Ulang mati";
+                }
+                if (X_REPEAT_ALL.matcher(text).find()) {
+                    api.repeat("context");
+                    return "Mengulang daftar putar";
+                }
+                api.repeat("track");
+                return "Mengulang lagu ini";
+            }
+            api.seek(0);
+            return "Lagu diulang dari awal";
+        }
+        if (X_SEEK.matcher(text).find()) {
+            boolean fwd = text.contains("maju");
+            int secs = fwd ? 30 : 10;
+            if (d.reset().find()) {
+                int n = Integer.parseInt(d.group(1));
+                String u = d.group(2);
+                secs = (u.startsWith("menit") || u.startsWith("minute")) ? n * 60
+                        : (u.startsWith("jam") || u.startsWith("hour")) ? n * 3600 : n;
+            }
+            long cur = api.progressMs();
+            if (cur < 0) return "Tidak ada lagu yang sedang diputar";
+            api.seek(cur + (fwd ? 1 : -1) * secs * 1000L);
+            return (fwd ? "Maju " : "Mundur ") + secs + " detik";
+        }
+        if (X_LIKE.matcher(text).find() && !X_NOT_LIKE.matcher(text).find()
+                && (text.contains("lagu") || text.contains("ini"))) {
+            return "Disukai: " + api.likeCurrent();
+        }
+        return null;
     }
 
     public void warm() {
@@ -132,6 +212,9 @@ public class CommandRouter {
         if ((fm = RX_POP_ARTIST_1.matcher(text)).find() || (fm = RX_POP_ARTIST_2.matcher(text)).find()) {
             return "Memutar: " + api.playQuery("artist:\"" + fm.group(1).replace("\"", "") + "\"");
         }
+
+        String extra = extras(text);
+        if (extra != null) return extra;
 
         // Naik atau turun volume lewat suara, tanpa AI
         if (!B_PLAY.matcher(text).find() && !text.matches(".*\\d.*")
