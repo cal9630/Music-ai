@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kebijakan Privasi - Cal Wave</title>
+<style>
+body{margin:0;background:#06222e;color:#e6f6fa;font:16px/1.6 system-ui,sans-serif}
+main{max-width:720px;margin:0 auto;padding:24px 18px 60px}
+h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 6px;color:#5ee0e6}
+p,li{color:#cfe6ec}a{color:#5ee0e6}small{color:#8fb3bd}
+</style>
+</head>
+<body>
+<main>
+<h1>Kebijakan Privasi Cal Wave</h1>
+<small>Berlaku sejak 23 Desember 2026. Pengembang: cal9630.</small>
+
+<h2>Ringkasan</h2>
+<p>Cal Wave mengendalikan Spotify dengan suara. Kami tidak punya server akun, tidak memasang iklan, dan tidak memakai alat pelacak. Data utama Anda tersimpan di perangkat Anda sendiri.</p>
+
+<h2>Data yang diproses</h2>
+<ul>
+<li><b>Akun Spotify.</b> Anda masuk lewat Spotify. Token akses disimpan hanya di penyimpanan aplikasi pada perangkat Anda. Kami tidak menerima kata sandi Anda dan tidak menyimpan token di server kami.</li>
+<li><b>Suara.</b> Kata panggil "Cal" dideteksi di perangkat tanpa internet (Vosk). Setelah kata panggil terdengar, perintah Anda diubah menjadi teks oleh layanan pengenalan suara bawaan Android (Google). Kami tidak merekam atau menyimpan audio.</li>
+<li><b>Teks perintah ke AI.</b> Teks perintah yang Anda ucapkan dikirim lewat server perantara kami (Cloudflare Worker) ke Google Gemini untuk dipahami. Judul lagu, nama artis, dan data Spotify Anda tidak dikirim ke AI.</li>
+<li><b>Lirik.</b> Untuk menampilkan lirik, judul lagu dan nama artis dikirim ke lrclib.net. Fitur ini bisa dimatikan di Profil.</li>
+<li><b>Data lokal.</b> Suka, komentar, daftar "Putar nanti", statistik, dan pengaturan perangkat tersimpan hanya di perangkat Anda. Komentar tidak dibagikan ke pengguna lain.</li>
+</ul>
+
+<h2>Data Spotify</h2>
+<p>Data yang kami baca dari Spotify (lagu yang diputar, perangkat, perpustakaan) dipakai hanya untuk menjalankan fitur aplikasi dan tidak dijual, dibagikan, atau dipakai melatih AI. Anda dapat mencabut akses kapan saja di pengaturan akun Spotify Anda, atau lewat tombol Keluar di Profil.</p>
+
+<h2>Penghapusan data</h2>
+<p>Tombol Keluar di Profil menghapus token Spotify dari perangkat. Menghapus data aplikasi atau mencopot aplikasi menghapus semua data lokal.</p>
+
+<h2>Anak-anak</h2>
+<p>Aplikasi ini tidak ditujukan untuk anak di bawah 13 tahun.</p>
+
+<h2>Perubahan dan kontak</h2>
+<p>Kebijakan ini dapat diperbarui dan tanggal berlaku akan diubah. Pertanyaan: buka isu di <a href="https://github.com/cal9630/Music-ai/issues">github.com/cal9630/Music-ai/issues</a>.</p>
+
+<h2>English summary</h2>
+<p>Cal Wave remote-controls Spotify by voice. Wake-word detection runs offline on the device. Spoken command text is transcribed by Android speech recognition and sent to Google Gemini through our relay; Spotify track data is never sent to the AI. Lyrics lookups send track and artist names to lrclib.net (can be turned off). Likes, comments, and stats stay on the device. No ads, no analytics, no accounts on our servers. Not affiliated with Spotify.</p>
+</main>
+</body>
+</html>
