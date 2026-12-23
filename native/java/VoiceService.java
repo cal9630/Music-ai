@@ -9,6 +9,7 @@ import android.content.Intent;
 import android.content.pm.ServiceInfo;
 import android.content.res.AssetManager;
 import android.media.AudioAttributes;
+import android.media.AudioDeviceInfo;
 import android.media.AudioFocusRequest;
 import android.media.AudioFormat;
 import android.media.AudioManager;
@@ -83,6 +84,8 @@ public class VoiceService extends Service {
     private volatile int state = ST_STOPPED;
     private volatile boolean wakeStop = false;
     private volatile boolean wakeFailed = false;
+    private volatile boolean restartWake = false;
+    private boolean scoOn = false;
     private boolean legacy = false;
 
     private Thread wakeThread;
@@ -281,15 +284,78 @@ public class VoiceService extends Service {
         wakeThread.start();
     }
 
+    // ---------- Mikrofon headset Bluetooth (opsional) ----------
+    private boolean btMicWanted() {
+        return getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getBoolean("btMic", false);
+    }
+
+    /** Menyalakan atau mematikan jalur mikrofon headset Bluetooth sesuai pengaturan. */
+    private void applyBtMic() {
+        boolean want = btMicWanted();
+        try {
+            AudioManager am = getSystemService(AudioManager.class);
+            if (want && !scoOn) {
+                if (Build.VERSION.SDK_INT >= 31) {
+                    if (checkSelfPermission(android.Manifest.permission.BLUETOOTH_CONNECT)
+                            != android.content.pm.PackageManager.PERMISSION_GRANTED) return;
+                    for (AudioDeviceInfo d : am.getAvailableCommunicationDevices()) {
+                        int t = d.getType();
+                        if (t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == 26 /* BLE_HEADSET */) {
+                            if (am.setCommunicationDevice(d)) scoOn = true;
+                            break;
+                        }
+                    }
+                } else if (am.isBluetoothScoAvailableOffCall()) {
+                    am.startBluetoothSco();
+                    am.setBluetoothScoOn(true);
+                    scoOn = true;
+                }
+                if (scoOn) SystemClock.sleep(1200); // beri waktu jalur Bluetooth tersambung
+            } else if (!want && scoOn) {
+                releaseBtMic();
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void releaseBtMic() {
+        if (!scoOn) return;
+        try {
+            AudioManager am = getSystemService(AudioManager.class);
+            if (Build.VERSION.SDK_INT >= 31) {
+                am.clearCommunicationDevice();
+            } else {
+                am.setBluetoothScoOn(false);
+                am.stopBluetoothSco();
+            }
+        } catch (Throwable ignored) {
+        }
+        scoOn = false;
+    }
+
+    private AudioDeviceInfo btInputDevice() {
+        try {
+            AudioManager am = getSystemService(AudioManager.class);
+            for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_INPUTS)) {
+                int t = d.getType();
+                if (t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO || t == 26 /* BLE_HEADSET */) return d;
+            }
+        } catch (Throwable ignored) {
+        }
+        return null;
+    }
+
     private void runWakeLoop(Model model) {
         AudioRecord ar = null;
         Recognizer rcg = null;
         boolean detected = false;
         try {
+            applyBtMic();
+            final boolean btWanted = btMicWanted();
             int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT);
             int size = Math.max(min, SAMPLE_RATE * 2);
-            ar = new AudioRecord(MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE,
+            ar = new AudioRecord(scoOn ? MediaRecorder.AudioSource.VOICE_COMMUNICATION : MediaRecorder.AudioSource.VOICE_RECOGNITION, SAMPLE_RATE,
                     AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, size);
             if (ar.getState() != AudioRecord.STATE_INITIALIZED) {
                 ar.release();
@@ -298,6 +364,10 @@ public class VoiceService extends Service {
             }
             if (ar.getState() != AudioRecord.STATE_INITIALIZED) {
                 throw new IllegalStateException("Mikrofon tidak bisa dibuka");
+            }
+            if (scoOn) {
+                AudioDeviceInfo bi = btInputDevice();
+                if (bi != null && Build.VERSION.SDK_INT >= 23) ar.setPreferredDevice(bi);
             }
             rcg = new Recognizer(model, (float) SAMPLE_RATE, grammarJson());
             // Peredam bising dan penguat otomatis bawaan HP, bila tersedia
@@ -312,7 +382,12 @@ public class VoiceService extends Service {
 
             final int gain = getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getInt("wakeGain", 3);
             short[] buf = new short[2048];
+            int tick = 0;
             while (running && !wakeStop) {
+                if (++tick % 40 == 0 && btMicWanted() != btWanted) {
+                    restartWake = true; // pengaturan mikrofon Bluetooth berubah, mulai ulang pendengar
+                    break;
+                }
                 int n = ar.read(buf, 0, buf.length);
                 if (n < 0) throw new IllegalStateException("Mikrofon error " + n);
                 if (n == 0) continue;
@@ -355,6 +430,9 @@ public class VoiceService extends Service {
             if (!running) return;
             if (det) {
                 startCommandListen();
+            } else if (restartWake) {
+                restartWake = false;
+                startWakeLoop();
             } else if (wakeFailed) {
                 main.postDelayed(this::startWakeLoop, 3000);
             }
@@ -727,6 +805,7 @@ public class VoiceService extends Service {
             }
             voskModel = null;
         }
+        releaseBtMic();
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         super.onDestroy();
     }

@@ -11,6 +11,8 @@ permissions = [
     "android.permission.FOREGROUND_SERVICE_MICROPHONE",
     "android.permission.POST_NOTIFICATIONS",
     "android.permission.WAKE_LOCK",
+    "android.permission.BLUETOOTH_CONNECT",
+    "android.permission.MODIFY_AUDIO_SETTINGS",
 ]
 add = "".join(
     '    <uses-permission android:name="%s" />\n' % p for p in permissions if p not in s

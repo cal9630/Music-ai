@@ -285,6 +285,11 @@
       <p class="hint" id="devInfo">Mendeteksi perangkat...</p>
       <label class="f">Kepekaan Cal terhadap suaramu <span class="val" id="gainVal"></span>
         <input type="range" id="gainSlider" min="1" max="6" step="1" value="3"></label>
+      <div id="btMicRow" class="hidden">
+        <label class="f" style="display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px">Pakai mikrofon headset Bluetooth
+          <input type="checkbox" id="btMicOn" style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
+        <p class="hint">Nyalakan kalau HP kamu taruh jauh. Cal akan mendengar lewat mikrofon headset. Konsekuensinya, kualitas suara musik di headset turun seperti suara telepon, dan baterai headset lebih cepat habis. Matikan lagi kalau kamu ingin musik berkualitas penuh dan HP dekat denganmu.</p>
+      </div>
       <p class="hint">Volume musik, volume ting, dan kepekaan diingat untuk tiap perangkat. Saat kamu pindah dari speaker ke headset kabel atau Bluetooth, pengaturannya otomatis menyesuaikan. Naikkan kepekaan kalau Cal sulit mendengar, turunkan kalau Cal sering terpanggil sendiri.</p>
     </div>
   </details>
@@ -1296,8 +1301,9 @@ function updateRouteUI() {
   $("routeTxt").textContent = route.type === "speaker" ? "Speaker HP" : route.name + " (" + label + ")";
   $("routeChip").classList.remove("hidden");
   $("devBox").classList.remove("hidden");
+  $("btMicRow").classList.toggle("hidden", route.type !== "bluetooth");
   $("devInfo").textContent = "Sedang dipakai: " + (route.type === "speaker" ? "speaker HP" : route.name + " (" + label + ")") + ". " +
-    (route.type === "bluetooth" ? "Cal mendengarkan lewat mikrofon HP supaya kualitas musik Bluetooth tetap bagus."
+    (route.type === "bluetooth" ? "Bawaannya Cal mendengarkan lewat mikrofon HP supaya kualitas musik Bluetooth tetap bagus. Kalau HP jauh dari kamu, nyalakan pengaturan mikrofon headset di bawah."
       : route.type === "wired" ? "Cal biasanya mendengarkan lewat mikrofon headset kabel kalau ada, jika tidak lewat mikrofon HP."
       : "Cal mendengarkan lewat mikrofon HP; suara musik dari speaker bisa ikut terdengar, jadi kepekaan dibuat lebih tinggi.");
 }
@@ -1331,6 +1337,19 @@ function initRoute() {
     const g = Number($("gainSlider").value); setGainUI(g);
     saveDevProfile({ gain: g });
     VoiceSvc.setWakeGain({ gain: g }).catch(() => {});
+  };
+  let btOn = false;
+  try { btOn = localStorage.getItem("bt_mic") === "1"; } catch (_) { /* abaikan */ }
+  $("btMicOn").checked = btOn;
+  if (btOn) VoiceSvc.setBtMic({ on: true }).catch(() => {});
+  $("btMicOn").onchange = async () => {
+    const on = $("btMicOn").checked;
+    try {
+      const r = await VoiceSvc.setBtMic({ on });
+      if (on && r && r.granted === false) { $("btMicOn").checked = false; toast("Izin Bluetooth ditolak, jadi tetap memakai mikrofon HP."); return; }
+      try { localStorage.setItem("bt_mic", on ? "1" : "0"); } catch (_) { /* abaikan */ }
+      toast(on ? "Cal sekarang mendengar lewat mikrofon headset." : "Cal kembali memakai mikrofon HP.");
+    } catch (_) { $("btMicOn").checked = false; toast("Perlu APK versi terbaru untuk fitur ini."); }
   };
   pollRoute();
   setInterval(() => { if (!document.hidden) pollRoute(); }, 4000);

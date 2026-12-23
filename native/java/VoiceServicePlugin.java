@@ -23,7 +23,8 @@ import com.getcapacitor.annotation.PermissionCallback;
 @CapacitorPlugin(
         name = "VoiceService",
         permissions = {
-            @Permission(strings = { "android.permission.POST_NOTIFICATIONS" }, alias = "notifications")
+            @Permission(strings = { "android.permission.POST_NOTIFICATIONS" }, alias = "notifications"),
+            @Permission(strings = { "android.permission.BLUETOOTH_CONNECT" }, alias = "btconnect")
         }
 )
 public class VoiceServicePlugin extends Plugin {
@@ -192,5 +193,28 @@ public class VoiceServicePlugin extends Plugin {
         int g = Math.max(1, Math.min(6, call.getInt("gain", 3)));
         prefs().edit().putInt("wakeGain", g).apply();
         call.resolve();
+    }
+
+    /** Menyalakan atau mematikan pemakaian mikrofon headset Bluetooth. */
+    @PluginMethod
+    public void setBtMic(PluginCall call) {
+        boolean on = Boolean.TRUE.equals(call.getBoolean("on", false));
+        prefs().edit().putBoolean("btMic", on).apply();
+        if (on && Build.VERSION.SDK_INT >= 31 && getPermissionState("btconnect") != PermissionState.GRANTED) {
+            requestPermissionForAlias("btconnect", call, "btCallback");
+            return;
+        }
+        JSObject ret = new JSObject();
+        ret.put("granted", true);
+        call.resolve(ret);
+    }
+
+    @PermissionCallback
+    private void btCallback(PluginCall call) {
+        boolean ok = getPermissionState("btconnect") == PermissionState.GRANTED;
+        if (!ok) prefs().edit().putBoolean("btMic", false).apply();
+        JSObject ret = new JSObject();
+        ret.put("granted", ok);
+        call.resolve(ret);
     }
 }
