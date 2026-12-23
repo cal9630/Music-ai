@@ -233,6 +233,19 @@ public class SpotifyApi {
         player("PUT", "/me/player/volume?volume_percent=" + n, null);
     }
 
+    /** Naik (dir=1) atau turun (dir=-1) sekitar 15% volume media HP. Mengembalikan persen baru, atau -1 bila tidak bisa. */
+    public int volumeStep(int dir) {
+        if (appCtx == null) return -1;
+        android.media.AudioManager am =
+                (android.media.AudioManager) appCtx.getSystemService(android.content.Context.AUDIO_SERVICE);
+        int max = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
+        int cur = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+        int step = Math.max(1, Math.round(max * 0.15f));
+        int next = Math.max(0, Math.min(max, cur + dir * step));
+        am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, next, 0);
+        return Math.round(next * 100f / max);
+    }
+
     private JSONObject firstTrack(String q) throws Exception {
         Resp r = api("GET", "/search?type=track&limit=1&q=" + enc(q), null);
         if (r.code >= 400) throw new Exception(errorMsg(r));

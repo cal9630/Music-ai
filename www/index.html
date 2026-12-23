@@ -820,8 +820,21 @@ const RX_TRENDING = new RegExp("^(?:" + PLAY + "\\s+)?(?:lagu |musik )?(?:yang )
 const RX_NEWS = new RegExp("^(?:" + PLAY + "\\s+)?(?:lagu |musik )?(?:yang )?(?:rilis baru|terbaru|baru rilis|paling baru|new music|lagu baru)(?: sekarang| hari ini| indonesia)?$");
 
 // Mengembalikan teks hasil bila perintah dikenali, selain itu null
+const RX_VOL_WORD = /\b(volume|suara)\b/, RX_VOL_STRONG = /\b(keraskan|pelankan|kecilkan|louder|quieter|lebih keras|lebih pelan)\b/;
+const RX_VOL_UP = /\b(naik|naikkan|naikin|tambah|tambahin|tambahkan|besar|besarkan|perbesar|keras|keraskan|up|increase|raise|louder)\b/;
+const RX_VOL_DOWN = /\b(turun|turunkan|turunin|kurang|kurangi|kecil|kecilkan|perkecil|pelan|pelankan|down|decrease|lower|quieter|softer)\b/;
 async function handleFastPatterns(text) {
   let m;
+  if (!/^(putar|play|setel|mainkan|pasang)\s/.test(text) && !/\d/.test(text) && (RX_VOL_WORD.test(text) || RX_VOL_STRONG.test(text))) {
+    const up = RX_VOL_UP.test(text), down = RX_VOL_DOWN.test(text);
+    if (up !== down) {
+      let cur = Number($("volSlider").value);
+      if (!isFinite(cur)) cur = 50;
+      const n = Math.max(0, Math.min(100, cur + (up ? 15 : -15)));
+      await actions.volume(n);
+      return "🔊 Volume " + n;
+    }
+  }
   if (RX_TRENDING.test(text)) return "🔥 " + (await actions.trending("top"));
   if (RX_NEWS.test(text)) return "🆕 " + (await actions.trending("new"));
   for (const rx of RX_NEW_ARTIST) if ((m = text.match(rx))) return "🆕 " + (await actions.newestOf(m[1]));
