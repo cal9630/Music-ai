@@ -288,6 +288,7 @@
       <div id="btMicRow" class="hidden">
         <label class="f" style="display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px">Pakai mikrofon headset Bluetooth
           <input type="checkbox" id="btMicOn" style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
+        <p class="hint" id="micStat"></p>
         <p class="hint">Nyalakan kalau HP kamu taruh jauh. Cal akan mendengar lewat mikrofon headset. Konsekuensinya, kualitas suara musik di headset turun seperti suara telepon, dan baterai headset lebih cepat habis. Matikan lagi kalau kamu ingin musik berkualitas penuh dan HP dekat denganmu.</p>
       </div>
       <p class="hint">Volume musik, volume ting, dan kepekaan diingat untuk tiap perangkat. Saat kamu pindah dari speaker ke headset kabel atau Bluetooth, pengaturannya otomatis menyesuaikan. Naikkan kepekaan kalau Cal sulit mendengar, turunkan kalau Cal sering terpanggil sendiri.</p>
@@ -1342,6 +1343,12 @@ async function pollRoute() {
     updateRouteUI();
     if (changed) { await applyDevProfile(); if (route.key && !firstRoute) toast("Perangkat: " + (r.type === "speaker" ? "Speaker HP" : r.name) + ". Pengaturan disesuaikan."); firstRoute = false; }
   } catch (_) { /* APK lama tanpa getRoute */ }
+  try {
+    const m = await VoiceSvc.getMicStatus();
+    $("micStat").textContent = "Mikrofon yang dipakai sekarang: " +
+      (m.status === "bt" ? "headset Bluetooth (aktif)" :
+       m.status === "bt_failed" ? "mikrofon HP. Headset ini tidak mengirim suara, jadi pengaturan di bawah dibatalkan otomatis." : "mikrofon HP");
+  } catch (_) { /* APK lama */ }
 }
 let firstRoute = true;
 function initRoute() {

@@ -217,4 +217,11 @@ public class VoiceServicePlugin extends Plugin {
         ret.put("granted", ok);
         call.resolve(ret);
     }
+
+    @PluginMethod
+    public void getMicStatus(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("status", VoiceService.micStatus);
+        call.resolve(ret);
+    }
 }
