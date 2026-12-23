@@ -178,6 +178,19 @@
   .toast { position:fixed; left:50%; top:16px; transform:translateX(-50%); max-width:86vw; background:#e9fffb; color:#06222b; padding:11px 16px; border-radius:14px; font-size:.9rem; z-index:30; box-shadow:0 8px 24px rgba(0,0,0,.4); }
   @media (prefers-reduced-motion:reduce) { .sheet-body { animation:none; } }
   @media (prefers-reduced-motion:reduce) { .aurora i { animation:none !important; } .lyrics { scroll-behavior:auto; } #bgBtn.on, .wave.live i { animation:none; }  }
+  /* Gerak halus */
+  @keyframes pageIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:none; } }
+  @keyframes coverIn { from { opacity:.2; transform:scale(.96); } to { opacity:1; transform:none; } }
+  @keyframes toastIn { from { opacity:0; transform:translate(-50%,-10px); } to { opacity:1; transform:translate(-50%,0); } }
+  @keyframes textIn { from { opacity:0; transform:translateY(4px); } to { opacity:1; transform:none; } }
+  .page-in { animation:pageIn .3s cubic-bezier(.2,.7,.2,1) both; }
+  .art.swap { animation:coverIn .45s cubic-bezier(.2,.7,.2,1) both; }
+  .txt-in { animation:textIn .3s ease both; }
+  .toast { animation:toastIn .25s ease both; }
+  button { transition:transform .14s ease, background-color .2s, opacity .2s; -webkit-tap-highlight-color:transparent; }
+  button:active { transform:scale(.93); }
+  .ctrl button:active { transform:scale(.88); }
+  @media (prefers-reduced-motion:reduce) { .page-in, .art.swap, .txt-in, .toast { animation:none; } button:active { transform:none; } }
 </style>
 </head>
 <body>
@@ -282,6 +295,9 @@
   <details open id="devBox" class="apk-only hidden">
     <summary>Perangkat suara</summary>
     <div class="body">
+      <label class="f" style="display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px">Cal membalas dengan suara untuk pesan penting
+        <input type="checkbox" id="speakOn" checked style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
+      <p class="hint">Hanya untuk kesalahan dan konfirmasi seperti timer. Saat memutar lagu Cal tidak bicara.</p>
       <p class="hint" id="devInfo">Mendeteksi perangkat...</p>
       <label class="f">Kepekaan Cal terhadap suaramu <span class="val" id="gainVal"></span>
         <input type="range" id="gainSlider" min="1" max="6" step="1" value="3"></label>
@@ -557,6 +573,7 @@ async function togglePlay() {
 
 function refreshSoon() { setTimeout(refreshNow, 350); setTimeout(refreshNow, 1500); }
 
+let lastCoverShown = null;
 let curTrack = null;           // lagu yang sedang tampil
 let prog = { ms: 0, at: 0, playing: false };
 
@@ -607,11 +624,18 @@ function setNow(title, artist, cover, playing, url, album) {
   $("album").textContent = album || "";
   const a = $("spLink");
   if (url) { a.href = url; a.classList.remove("hidden"); } else { a.classList.add("hidden"); }
+  if ($("now").textContent !== title) {
+    for (const id of ["now", "artist"]) { const e = $(id); e.classList.remove("txt-in"); void e.offsetWidth; e.classList.add("txt-in"); }
+  }
   $("now").textContent = title;
   $("artist").textContent = artist;
   $("playBtn").classList.toggle("playing", !!playing);
   $("wave").classList.toggle("live", !!playing);
   const art = $("art");
+  if (cover !== lastCoverShown) {
+    lastCoverShown = cover;
+    art.classList.remove("swap"); void art.offsetWidth; art.classList.add("swap");
+  }
   if (cover) {
     document.documentElement.style.setProperty("--cover", 'url("' + cover + '")');
     art.classList.add("has");
@@ -1154,12 +1178,16 @@ function toast(msg) {
 function bump(name) { const s = lsGet("stats", {}); s[name] = (s[name] || 0) + 1; lsSet("stats", s); }
 
 // ---------- Menu bawah dan profil ----------
+function buzz(ms) { try { if (navigator.vibrate) navigator.vibrate(ms || 8); } catch (_) { /* abaikan */ } }
+document.addEventListener("click", (e) => { if (e.target.closest && e.target.closest("button")) buzz(8); }, true);
 function showTab(name) {
   $("pageHome").classList.toggle("hidden", name !== "home");
   $("pageProfile").classList.toggle("hidden", name !== "profile");
   $("tabHome").setAttribute("aria-current", name === "home" ? "page" : "false");
   $("tabProfile").setAttribute("aria-current", name === "profile" ? "page" : "false");
   if (name === "profile") { renderStats(); loadProfile(); }
+  const pg = $(name === "home" ? "pageHome" : "pageProfile");
+  pg.classList.remove("page-in"); void pg.offsetWidth; pg.classList.add("page-in");
   window.scrollTo(0, 0);
 }
 function countComments() {
@@ -1421,10 +1449,19 @@ function initRoute() {
     saveDevProfile({ gain: g });
     VoiceSvc.setWakeGain({ gain: g }).catch(() => {});
   };
+  let spk = true;
+  try { spk = localStorage.getItem("speak_off") !== "1"; } catch (_) { /* abaikan */ }
+  $("speakOn").checked = spk;
+  try { VoiceSvc.setSpeak({ on: spk }).catch(() => {}); } catch (_) { /* APK lama */ }
+  $("speakOn").onchange = () => {
+    const on = $("speakOn").checked;
+    try { localStorage.setItem("speak_off", on ? "0" : "1"); } catch (_) { /* abaikan */ }
+    try { VoiceSvc.setSpeak({ on }).catch(() => {}); } catch (_) { toast("Perlu APK versi terbaru untuk fitur ini."); }
+  };
   let btOn = false;
   try { btOn = localStorage.getItem("bt_mic") === "1"; } catch (_) { /* abaikan */ }
   $("btMicOn").checked = btOn;
-  if (btOn) VoiceSvc.setBtMic({ on: true }).catch(() => {});
+  if (btOn) { try { VoiceSvc.setBtMic({ on: true }).catch(() => {}); } catch (_) { /* APK lama */ } }
   $("btMicOn").onchange = async () => {
     const on = $("btMicOn").checked;
     try {

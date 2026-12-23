@@ -232,4 +232,11 @@ public class VoiceServicePlugin extends Plugin {
         SleepTimer.set(getContext(), m);
         call.resolve();
     }
+
+    /** Balasan suara untuk pesan penting (kesalahan dan konfirmasi). */
+    @PluginMethod
+    public void setSpeak(PluginCall call) {
+        prefs().edit().putBoolean("speak", Boolean.TRUE.equals(call.getBoolean("on", true))).apply();
+        call.resolve();
+    }
 }
