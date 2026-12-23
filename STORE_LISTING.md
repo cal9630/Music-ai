@@ -8,7 +8,7 @@ Cal Wave adalah pemutar musik berbasis suara untuk headset. Ucapkan "Cal", lalu 
 
 - Kata panggil "Cal" dideteksi di perangkat
 - Perintah dipahami AI, termasuk bahasa sehari-hari
-- Lirik tersinkron, album lain dari artis, suka, komentar, dan Putar nanti
+- Lirik tersinkron (opsional, mati secara bawaan), album lain dari artis, suka, komentar, dan Putar nanti
 - Pengaturan suara per perangkat: speaker, headset kabel, Bluetooth
 
 Memerlukan aplikasi Spotify dan akun Spotify Premium. Cal Wave tidak berafiliasi dengan Spotify. Spotify adalah merek dagang Spotify AB.
