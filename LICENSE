@@ -1,0 +1,18 @@
+Copyright (c) 2026 cal9630. All rights reserved.
+
+Cal Wave (the "Software") is proprietary. The source code, design, name and
+artwork are the property of cal9630. Viewing this repository is permitted for
+reference only. You may not copy, modify, redistribute, sublicense, sell or
+use any part of the Software without prior written permission from the owner.
+
+Third-party components remain under their own licenses and are not covered by
+the statement above:
+- Capacitor (MIT License)
+- Vosk and its small English model (Apache License 2.0)
+- JNA (Apache License 2.0 or LGPL 2.1)
+- Spotify name, logo, music, album artwork and metadata belong to Spotify AB
+  and its licensors, and are used under the Spotify Developer Terms.
+- Song lyrics, when shown, are provided by lrclib.net and belong to their
+  respective rights holders.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND.
