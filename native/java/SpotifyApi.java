@@ -233,6 +233,19 @@ public class SpotifyApi {
         player("PUT", "/me/player/volume?volume_percent=" + n, null);
     }
 
+    /** Naik (dir=1) atau turun (dir=-1) sekitar 15% volume media HP. Mengembalikan persen baru, atau -1 bila tidak bisa. */
+    public int volumeStep(int dir) {
+        if (appCtx == null) return -1;
+        android.media.AudioManager am =
+                (android.media.AudioManager) appCtx.getSystemService(android.content.Context.AUDIO_SERVICE);
+        int max = Math.max(1, am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC));
+        int cur = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+        int step = Math.max(1, Math.round(max * 0.15f));
+        int next = Math.max(0, Math.min(max, cur + dir * step));
+        am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, next, 0);
+        return Math.round(next * 100f / max);
+    }
+
     private JSONObject firstTrack(String q) throws Exception {
         Resp r = api("GET", "/search?type=track&limit=1&q=" + enc(q), null);
         if (r.code >= 400) throw new Exception(errorMsg(r));
@@ -291,7 +304,28 @@ public class SpotifyApi {
         return best;
     }
 
+    /** Pencarian terakhir yang kita putar, dipakai untuk melanjutkan musik saat daftar putar habis. */
+    public volatile String lastQuery = "";
+
+    /** Benar bila lagu terakhir sudah habis dan Spotify berhenti sendiri (bukan dijeda orang). */
+    public boolean trackEnded() {
+        try {
+            Resp r = api("GET", "/me/player", null);
+            if (r.code != 200 || r.body == null || r.body.trim().isEmpty()) return false;
+            JSONObject o = new JSONObject(r.body);
+            if (o.optBoolean("is_playing", false)) return false;
+            JSONObject item = o.optJSONObject("item");
+            if (item == null) return false;
+            long dur = item.optLong("duration_ms", 0);
+            long pos = o.optLong("progress_ms", 0);
+            return dur > 0 && (pos == 0 || pos >= dur - 3000);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public String playQuery(String q) throws Exception {
+        if (q != null && !q.isEmpty()) lastQuery = q;
         JSONArray items = searchTracks(q, 10);
         JSONObject first = bestMatch(items, q);
         if (first == null) throw new Exception("Lagu \"" + q + "\" tidak ditemukan");

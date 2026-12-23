@@ -29,6 +29,13 @@ public class CommandRouter {
     private static final Pattern RX_NEWS = Pattern.compile("^(?:" + PLAY
             + "\\s+)?(?:lagu |musik )?(?:yang )?(?:rilis baru|terbaru|baru rilis|paling baru|new music|lagu baru)(?: sekarang| hari ini| indonesia)?$");
 
+    private static final Pattern VOL_WORD = Pattern.compile("\\b(volume|suara)\\b");
+    private static final Pattern VOL_UP = Pattern.compile(
+            "\\b(naik|naikkan|naikin|tambah|tambahin|tambahkan|besar|besarkan|perbesar|keras|keraskan|up|increase|raise|louder)\\b");
+    private static final Pattern VOL_DOWN = Pattern.compile(
+            "\\b(turun|turunkan|turunin|kurang|kurangi|kecil|kecilkan|perkecil|pelan|pelankan|down|decrease|lower|quieter|softer)\\b");
+    private static final Pattern VOL_STRONG = Pattern.compile(
+            "\\b(keraskan|pelankan|kecilkan|louder|quieter|lebih keras|lebih pelan)\\b");
     private static final Pattern B_VOLUME = Pattern.compile("volume\\s+(\\d{1,3})");
 
     // Alamat halaman web; Worker AI hanya menerima permintaan dari origin ini.
@@ -69,6 +76,16 @@ public class CommandRouter {
                 api.resume();
             } catch (Exception ignored) {
             }
+        }
+    }
+
+    /** Dipanggil berkala: kalau daftar lagu habis dan musik berhenti sendiri, lanjutkan dengan lagu serupa. */
+    public void keepAlive() {
+        try {
+            String q = api.lastQuery;
+            if (q == null || q.isEmpty() || userPaused) return;
+            if (api.trackEnded()) api.playQuery(q);
+        } catch (Exception ignored) {
         }
     }
 
@@ -114,6 +131,17 @@ public class CommandRouter {
         }
         if ((fm = RX_POP_ARTIST_1.matcher(text)).find() || (fm = RX_POP_ARTIST_2.matcher(text)).find()) {
             return "Memutar: " + api.playQuery("artist:\"" + fm.group(1).replace("\"", "") + "\"");
+        }
+
+        // Naik atau turun volume lewat suara, tanpa AI
+        if (!B_PLAY.matcher(text).find() && !text.matches(".*\\d.*")
+                && (VOL_WORD.matcher(text).find() || VOL_STRONG.matcher(text).find())) {
+            boolean up = VOL_UP.matcher(text).find();
+            boolean down = VOL_DOWN.matcher(text).find();
+            if (up != down) {
+                int pct = api.volumeStep(up ? 1 : -1);
+                if (pct >= 0) return "Volume " + pct;
+            }
         }
 
         // Jalur cepat: "putar <judul/artis>" yang jelas tidak perlu AI.
