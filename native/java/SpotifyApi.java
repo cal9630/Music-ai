@@ -304,7 +304,28 @@ public class SpotifyApi {
         return best;
     }
 
+    /** Pencarian terakhir yang kita putar, dipakai untuk melanjutkan musik saat daftar putar habis. */
+    public volatile String lastQuery = "";
+
+    /** Benar bila lagu terakhir sudah habis dan Spotify berhenti sendiri (bukan dijeda orang). */
+    public boolean trackEnded() {
+        try {
+            Resp r = api("GET", "/me/player", null);
+            if (r.code != 200 || r.body == null || r.body.trim().isEmpty()) return false;
+            JSONObject o = new JSONObject(r.body);
+            if (o.optBoolean("is_playing", false)) return false;
+            JSONObject item = o.optJSONObject("item");
+            if (item == null) return false;
+            long dur = item.optLong("duration_ms", 0);
+            long pos = o.optLong("progress_ms", 0);
+            return dur > 0 && (pos == 0 || pos >= dur - 3000);
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
     public String playQuery(String q) throws Exception {
+        if (q != null && !q.isEmpty()) lastQuery = q;
         JSONArray items = searchTracks(q, 10);
         JSONObject first = bestMatch(items, q);
         if (first == null) throw new Exception("Lagu \"" + q + "\" tidak ditemukan");

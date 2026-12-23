@@ -262,15 +262,32 @@ public class VoiceService extends Service {
     }
 
     private boolean hasWake(String text) {
-        for (String t : text.split("\\s+")) {
+        String[] toks = text.split("\\s+");
+        // Kalimat panjang (misalnya lirik lagu) bukan panggilan: ucapan "Cal" itu pendek
+        if (toks.length > 3) return false;
+        for (String t : toks) {
             if (wakeSet.contains(t)) return true;
         }
         return false;
     }
 
     // ---------- Mode utama: menunggu kata pemicu ----------
+    private final Runnable keepAliveTick = new Runnable() {
+        @Override
+        public void run() {
+            if (!running) return;
+            if (state == ST_WAKE) exec.execute(router::keepAlive);
+            main.postDelayed(this, 20000);
+        }
+    };
+    private boolean keepAliveStarted = false;
+
     private void startWakeLoop() {
         if (!running || voskModel == null) return;
+        if (!keepAliveStarted) {
+            keepAliveStarted = true;
+            main.postDelayed(keepAliveTick, 20000);
+        }
         state = ST_WAKE;
         wakeStop = false;
         wakeFailed = false;

@@ -79,6 +79,16 @@ public class CommandRouter {
         }
     }
 
+    /** Dipanggil berkala: kalau daftar lagu habis dan musik berhenti sendiri, lanjutkan dengan lagu serupa. */
+    public void keepAlive() {
+        try {
+            String q = api.lastQuery;
+            if (q == null || q.isEmpty() || userPaused) return;
+            if (api.trackEnded()) api.playQuery(q);
+        } catch (Exception ignored) {
+        }
+    }
+
     public void warm() {
         userPaused = false;
         wasPlaying = api.warm();
