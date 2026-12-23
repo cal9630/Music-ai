@@ -220,6 +220,45 @@ public class SpotifyApi {
         player("POST", "/me/player/previous", null);
     }
 
+    /** Posisi lagu sekarang dalam milidetik, atau -1 bila tidak diketahui. */
+    public long progressMs() {
+        try {
+            Resp r = api("GET", "/me/player", null);
+            if (r.code == 200 && r.body != null && !r.body.trim().isEmpty()) {
+                return new JSONObject(r.body).optLong("progress_ms", -1);
+            }
+        } catch (Exception ignored) {
+        }
+        return -1;
+    }
+
+    public void seek(long ms) throws Exception {
+        player("PUT", "/me/player/seek?position_ms=" + Math.max(0, ms), null);
+    }
+
+    public void shuffle(boolean on) throws Exception {
+        player("PUT", "/me/player/shuffle?state=" + on, null);
+    }
+
+    /** mode: track, context, atau off. */
+    public void repeat(String mode) throws Exception {
+        player("PUT", "/me/player/repeat?state=" + mode, null);
+    }
+
+    /** Menyimpan lagu yang sedang diputar ke Lagu yang Disukai. Mengembalikan namanya. */
+    public String likeCurrent() throws Exception {
+        Resp r = api("GET", "/me/player", null);
+        JSONObject item = (r.code == 200 && r.body != null && !r.body.trim().isEmpty())
+                ? new JSONObject(r.body).optJSONObject("item") : null;
+        if (item == null) throw new Exception("Tidak ada lagu yang sedang diputar");
+        Resp s = api("PUT", "/me/library?uris=" + enc(item.getString("uri")), null);
+        if (s.code == 401 || s.code == 403) {
+            throw new Exception("Izin Perpustakaan belum ada. Keluar dari akun di Profil, lalu masuk lagi");
+        }
+        if (s.code >= 400) throw new Exception(errorMsg(s));
+        return label(item);
+    }
+
     public void volume(int n) throws Exception {
         n = Math.max(0, Math.min(100, n));
         if (appCtx != null) {

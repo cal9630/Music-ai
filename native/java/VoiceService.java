@@ -26,6 +26,8 @@ import android.os.SystemClock;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import androidx.core.app.NotificationCompat;
 import java.io.File;
 import java.io.FileNotFoundException;
@@ -87,6 +89,9 @@ public class VoiceService extends Service {
     private volatile boolean restartWake = false;
     private boolean scoOn = false;
     private volatile boolean btBroken = false;
+    private TextToSpeech tts;
+    private volatile boolean ttsReady = false;
+    private AudioFocusRequest ttsFocus;
     /** Status mikrofon untuk ditampilkan di halaman: phone, bt, atau bt_failed. */
     static volatile String micStatus = "phone";
     private boolean legacy = false;
@@ -125,6 +130,68 @@ public class VoiceService extends Service {
         NotificationChannel ch = new NotificationChannel(CHANNEL, "Mendengarkan perintah suara",
                 NotificationManager.IMPORTANCE_LOW);
         getSystemService(NotificationManager.class).createNotificationChannel(ch);
+        try {
+            tts = new TextToSpeech(this, status -> {
+                if (status != TextToSpeech.SUCCESS || tts == null) return;
+                try {
+                    tts.setLanguage(Locale.forLanguageTag(lang));
+                    tts.setAudioAttributes(new AudioAttributes.Builder()
+                            .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override public void onStart(String id) { }
+                        @Override public void onDone(String id) { releaseTtsFocus(); }
+                        @Override public void onError(String id) { releaseTtsFocus(); }
+                    });
+                    ttsReady = true;
+                } catch (Throwable ignored) {
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void releaseTtsFocus() {
+        try {
+            if (Build.VERSION.SDK_INT >= 26 && ttsFocus != null) {
+                getSystemService(AudioManager.class).abandonAudioFocusRequest(ttsFocus);
+                ttsFocus = null;
+            }
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Pesan yang layak dibacakan: konfirmasi timer, suka, dan kesalahan. Pemutaran lagu tidak dibacakan. */
+    private static String speakable(String r) {
+        if (r == null) return null;
+        String l = r.toLowerCase(Locale.ROOT);
+        if (l.startsWith("musik berhenti") || l.startsWith("timer tidur")) return r;
+        if (l.startsWith("disukai")) return "Lagu disukai";
+        if (l.startsWith("belum paham") || l.startsWith("perintah belum dikenali")) return "Maaf, aku belum paham";
+        if (l.startsWith("tidak ada lagu")) return "Tidak ada lagu yang sedang diputar";
+        if (l.contains("tidak ditemukan")) return "Lagu tidak ditemukan";
+        if (l.contains("izin perpustakaan")) return "Izin perpustakaan belum ada, masuk lagi di aplikasi";
+        if (l.startsWith("gagal")) return "Maaf, perintahnya gagal";
+        return null;
+    }
+
+    private void speakResult(String result) {
+        try {
+            if (!getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getBoolean("speak", true)) return;
+            String say = speakable(result);
+            if (say == null || !ttsReady || tts == null) return;
+            if (Build.VERSION.SDK_INT >= 26) {
+                ttsFocus = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                        .setAudioAttributes(new AudioAttributes.Builder()
+                                .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build())
+                        .build();
+                getSystemService(AudioManager.class).requestAudioFocus(ttsFocus);
+            }
+            tts.speak(say, TextToSpeech.QUEUE_FLUSH, null, "cal-reply");
+        } catch (Throwable ignored) {
+            releaseTtsFocus();
+        }
     }
 
     @Override
@@ -697,10 +764,14 @@ public class VoiceService extends Service {
         notifyText("Perintah: " + cmd);
         exec.execute(() -> {
             try {
-                notifyText(router.handle(cmd, lang));
+                String res = router.handle(cmd, lang);
+                notifyText(res);
+                speakResult(res);
             } catch (Exception e) {
                 String m = e.getMessage();
-                notifyText("Gagal: " + (m == null ? e.getClass().getSimpleName() : m));
+                String res = "Gagal: " + (m == null ? e.getClass().getSimpleName() : m);
+                notifyText(res);
+                speakResult(res);
             }
             router.guardResume();
         });
@@ -839,6 +910,11 @@ public class VoiceService extends Service {
             voskModel = null;
         }
         releaseBtMic();
+        releaseTtsFocus();
+        try {
+            if (tts != null) { tts.stop(); tts.shutdown(); tts = null; }
+        } catch (Throwable ignored) {
+        }
         if (wakeLock != null && wakeLock.isHeld()) wakeLock.release();
         super.onDestroy();
     }
