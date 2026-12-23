@@ -24,7 +24,7 @@ p,li{color:#cfe6ec}a{color:#5ee0e6}small{color:#8fb3bd}
 <li><b>Akun Spotify.</b> Anda masuk lewat Spotify. Token akses disimpan hanya di penyimpanan aplikasi pada perangkat Anda. Kami tidak menerima kata sandi Anda dan tidak menyimpan token di server kami.</li>
 <li><b>Suara.</b> Kata panggil "Cal" dideteksi di perangkat tanpa internet (Vosk). Setelah kata panggil terdengar, perintah Anda diubah menjadi teks oleh layanan pengenalan suara bawaan Android (Google). Kami tidak merekam atau menyimpan audio.</li>
 <li><b>Teks perintah ke AI.</b> Teks perintah yang Anda ucapkan dikirim lewat server perantara kami (Cloudflare Worker) ke Google Gemini untuk dipahami. Judul lagu, nama artis, dan data Spotify Anda tidak dikirim ke AI.</li>
-<li><b>Lirik.</b> Untuk menampilkan lirik, judul lagu dan nama artis dikirim ke lrclib.net. Fitur ini bisa dimatikan di Profil.</li>
+<li><b>Lirik.</b> Untuk menampilkan lirik, judul lagu dan nama artis dikirim ke lrclib.net. Fitur ini mati secara bawaan dan hanya aktif jika Anda menyalakannya di Profil.</li>
 <li><b>Data lokal.</b> Suka, komentar, daftar "Putar nanti", statistik, dan pengaturan perangkat tersimpan hanya di perangkat Anda. Komentar tidak dibagikan ke pengguna lain.</li>
 </ul>
 
@@ -41,7 +41,7 @@ p,li{color:#cfe6ec}a{color:#5ee0e6}small{color:#8fb3bd}
 <p>Kebijakan ini dapat diperbarui dan tanggal berlaku akan diubah. Pertanyaan: buka isu di <a href="https://github.com/cal9630/Music-ai/issues">github.com/cal9630/Music-ai/issues</a>.</p>
 
 <h2>English summary</h2>
-<p>Cal Wave remote-controls Spotify by voice. Wake-word detection runs offline on the device. Spoken command text is transcribed by Android speech recognition and sent to Google Gemini through our relay; Spotify track data is never sent to the AI. Lyrics lookups send track and artist names to lrclib.net (can be turned off). Likes, comments, and stats stay on the device. No ads, no analytics, no accounts on our servers. Not affiliated with Spotify.</p>
+<p>Cal Wave remote-controls Spotify by voice. Wake-word detection runs offline on the device. Spoken command text is transcribed by Android speech recognition and sent to Google Gemini through our relay; Spotify track data is never sent to the AI. Lyrics lookups send track and artist names to lrclib.net (off by default, opt-in). Likes, comments, and stats stay on the device. No ads, no analytics, no accounts on our servers. Not affiliated with Spotify.</p>
 </main>
 </body>
 </html>

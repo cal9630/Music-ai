@@ -258,7 +258,7 @@
         <input type="range" id="dingSlider" min="0" max="100" value="70"></label>
       <button class="btn2 apk-only hidden" id="dingTest">Coba bunyi ting</button>
       <label class="f" style="grid-template-columns:1fr auto">Tampilkan lirik lagu
-        <input type="checkbox" id="lyricsOn" checked style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
+        <input type="checkbox" id="lyricsOn" style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
       <label class="f">Bahasa perintah
         <select id="langSel">
           <option value="id-ID">Bahasa Indonesia</option>
@@ -619,7 +619,7 @@ function setNow(title, artist, cover, playing, url, album) {
 const lyricCache = new Map();
 let lyr = { id: null, lines: [], plain: false, idx: -1 };
 
-function lyricsEnabled() { try { return localStorage.getItem("lyrics_off") !== "1"; } catch (_) { return true; } }
+function lyricsEnabled() { try { return localStorage.getItem("lyrics_on") === "1"; } catch (_) { return false; } }
 
 function parseLrc(text) {
   const out = [];
@@ -1373,7 +1373,7 @@ async function init() {
     refreshNow();
     $("lyricsOn").checked = lyricsEnabled();
     $("lyricsOn").onchange = () => {
-      try { localStorage.setItem("lyrics_off", $("lyricsOn").checked ? "0" : "1"); } catch (_) { /* abaikan */ }
+      try { localStorage.setItem("lyrics_on", $("lyricsOn").checked ? "1" : "0"); } catch (_) { /* abaikan */ }
       lyr.id = null; refreshNow();
     };
     setInterval(() => { if (!document.hidden) refreshNow(); }, 2000);
