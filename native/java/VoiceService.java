@@ -86,6 +86,9 @@ public class VoiceService extends Service {
     private volatile boolean wakeFailed = false;
     private volatile boolean restartWake = false;
     private boolean scoOn = false;
+    private volatile boolean btBroken = false;
+    /** Status mikrofon untuk ditampilkan di halaman: phone, bt, atau bt_failed. */
+    static volatile String micStatus = "phone";
     private boolean legacy = false;
 
     private Thread wakeThread;
@@ -308,7 +311,7 @@ public class VoiceService extends Service {
 
     /** Menyalakan atau mematikan jalur mikrofon headset Bluetooth sesuai pengaturan. */
     private void applyBtMic() {
-        boolean want = btMicWanted();
+        boolean want = btMicWanted() && !btBroken;
         try {
             AudioManager am = getSystemService(AudioManager.class);
             if (want && !scoOn) {
@@ -368,7 +371,8 @@ public class VoiceService extends Service {
         boolean detected = false;
         try {
             applyBtMic();
-            final boolean btWanted = btMicWanted();
+            final boolean btWanted = btMicWanted() && !btBroken;
+            micStatus = scoOn ? "bt" : (btBroken ? "bt_failed" : "phone");
             int min = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
                     AudioFormat.ENCODING_PCM_16BIT);
             int size = Math.max(min, SAMPLE_RATE * 2);
@@ -400,14 +404,26 @@ public class VoiceService extends Service {
             final int gain = getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getInt("wakeGain", 3);
             short[] buf = new short[2048];
             int tick = 0;
+            int peak = 0;
             while (running && !wakeStop) {
-                if (++tick % 40 == 0 && btMicWanted() != btWanted) {
+                if (++tick % 40 == 0 && (btMicWanted() && !btBroken) != btWanted) {
                     restartWake = true; // pengaturan mikrofon Bluetooth berubah, mulai ulang pendengar
                     break;
                 }
                 int n = ar.read(buf, 0, buf.length);
                 if (n < 0) throw new IllegalStateException("Mikrofon error " + n);
                 if (n == 0) continue;
+                if (scoOn && tick <= 50) {
+                    for (int k = 0; k < n; k++) peak = Math.max(peak, Math.abs((int) buf[k]));
+                    if (tick == 50 && peak < 30) {
+                        // Headset tidak mengirim suara sama sekali: kembali ke mikrofon HP
+                        btBroken = true;
+                        micStatus = "bt_failed";
+                        releaseBtMic();
+                        restartWake = true;
+                        break;
+                    }
+                }
                 // Penguat suara sesuai pengaturan perangkat (dibatasi) supaya ucapan pelan tetap terdeteksi saat ada musik
                 for (int k = 0; k < n; k++) {
                     int v = buf[k] * gain;
