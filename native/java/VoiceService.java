@@ -332,10 +332,7 @@ public class VoiceService extends Service {
     }
 
     private boolean hasWake(String text) {
-        String[] toks = text.split("\\s+");
-        // Kalimat panjang (misalnya lirik lagu) bukan panggilan: ucapan "Cal" itu pendek
-        if (toks.length > 3) return false;
-        for (String t : toks) {
+        for (String t : text.split("\\s+")) {
             if (wakeSet.contains(t)) return true;
         }
         return false;
