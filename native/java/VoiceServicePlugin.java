@@ -239,4 +239,11 @@ public class VoiceServicePlugin extends Plugin {
         prefs().edit().putBoolean("speak", Boolean.TRUE.equals(call.getBoolean("on", true))).apply();
         call.resolve();
     }
+
+    /** Membangunkan Spotify yang tertidur lewat tombol media Play. */
+    @PluginMethod
+    public void wakeSpotify(PluginCall call) {
+        new SpotifyApi(getContext()).wakeSpotify();
+        call.resolve();
+    }
 }

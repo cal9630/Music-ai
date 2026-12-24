@@ -448,8 +448,16 @@ async function api(method, path, body) {
 
 // Pastikan ada perangkat aktif (aplikasi Spotify di HP harus terbuka)
 async function ensureDevice() {
-  const { devices } = await api("GET", "/me/player/devices");
-  if (!devices.length) throw new Error("Buka aplikasi Spotify di HP dulu, lalu coba lagi.");
+  let { devices } = await api("GET", "/me/player/devices");
+  if (!devices.length && VoiceSvc && VoiceSvc.wakeSpotify) {
+    // Spotify tertidur: bangunkan lewat tombol media, lalu tunggu sampai muncul
+    try { await VoiceSvc.wakeSpotify(); } catch (_) { /* abaikan */ }
+    for (let i = 0; i < 3 && !devices.length; i++) {
+      await new Promise((r) => setTimeout(r, 1800));
+      devices = (await api("GET", "/me/player/devices")).devices;
+    }
+  }
+  if (!devices.length) throw new Error("Spotify tertidur. Buka aplikasi Spotify sekali, lalu coba lagi. Supaya tidak terulang, izinkan Spotify berjalan di latar belakang (Mulai otomatis dan baterai Tidak dibatasi).");
   if (!devices.some((d) => d.is_active)) {
     await api("PUT", "/me/player", { device_ids: [devices[0].id], play: false });
   }

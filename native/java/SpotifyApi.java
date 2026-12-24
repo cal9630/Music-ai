@@ -141,7 +141,7 @@ public class SpotifyApi {
     }
 
     /** Spotify yang "tertidur" hilang dari daftar perangkat. Tombol media Play bisa membangunkannya. */
-    private void wakeSpotify() {
+    public void wakeSpotify() {
         try {
             AudioManager am = (AudioManager) appCtx.getSystemService(Context.AUDIO_SERVICE);
             long t = SystemClock.uptimeMillis();
@@ -161,7 +161,7 @@ public class SpotifyApi {
             }
         }
         if (devices.length() == 0) {
-            throw new Exception("Spotify tertidur. Buka aplikasi Spotify sekali, lalu coba lagi.");
+            throw new Exception("Spotify tertidur. Buka aplikasi Spotify sekali, lalu coba lagi. Izinkan Spotify berjalan di latar belakang agar tidak terulang.");
         }
         boolean active = false;
         for (int i = 0; i < devices.length(); i++) {
