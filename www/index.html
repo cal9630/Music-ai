@@ -358,6 +358,8 @@
     <summary>Tentang Cal Wave</summary>
     <div class="body">
       <p class="hint"><b>Cal Wave</b> mengendalikan Spotify dengan suara dan AI. Aplikasi ini tidak berafiliasi dengan Spotify.</p>
+      <p class="hint">Versi <span id="appVer"></span></p>
+      <p class="hint">Versi <span id="appVer"></span></p>
       <p class="hint">Hak cipta 2026 cal9630. Semua hak dilindungi.</p>
       <p class="hint"><a href="https://cal9630.github.io/Music-ai/privacy.html" target="_blank" rel="noopener" style="color:inherit">Kebijakan privasi</a></p>
       <p class="hint"><b>Komponen pihak ketiga:</b> Capacitor (MIT), Vosk dan model bahasa Inggris kecilnya (Apache 2.0), JNA (Apache 2.0). Nama, logo, musik, sampul, dan data lagu milik Spotify. Lirik dari lrclib.net milik pemegang haknya masing-masing.</p>
@@ -366,6 +368,8 @@
 
   <details>
     <summary>Catatan perintah</summary>
+    <button id="reportBtn" style="margin:0 0 10px;padding:11px 16px;border-radius:14px;background:rgba(127,240,230,.14);border:1px solid rgba(127,240,230,.4);color:var(--signal);font-weight:700">Salin laporan masalah</button>
+    <p class="hint" style="margin-bottom:10px">Laporan berisi versi aplikasi, jenis HP, dan catatan perintah di bawah (termasuk kalimat yang kamu ucapkan). Tidak ada data akun Spotify. Kirim hanya ke orang yang kamu percaya.</p>
     <div id="log">Catatan perintah akan muncul di sini.</div>
   </details>
 
@@ -1534,6 +1538,7 @@ function initRoute() {
 
 
 // ---------- Panduan awal, peringatan baterai, contoh ucapan ----------
+const APP_VERSION = "1.1.0";
 const TRY_PHRASES = ["Putar lagu populer", "Lagu terbaru", "Acak lagu", "Naikkan volume", "Matikan musik 30 menit lagi", "Suka lagu ini"];
 function initTryChips() {
   const row = $("tryRow");
@@ -1617,6 +1622,26 @@ function initOnboarding() {
   if (!done) openOb();
 }
 initTryChips();
+
+
+window.addEventListener("error", (e) => { try { log("⚠ " + (e.message || "galat")); } catch (_) { /* abaikan */ } });
+window.addEventListener("unhandledrejection", (e) => { try { log("⚠ " + (e.reason && e.reason.message ? e.reason.message : "galat")); } catch (_) { /* abaikan */ } });
+function initReport() {
+  const v = $("appVer"); if (v) v.textContent = APP_VERSION;
+  $("reportBtn").onclick = async () => {
+    const lines = [
+      "Cal Wave " + APP_VERSION,
+      "HP: " + (navigator.userAgent || "?"),
+      "Rute suara: " + (($("routeTxt") && $("routeTxt").textContent) || "?"),
+      "Mikrofon: " + (($("micStat") && $("micStat").textContent) || "?"),
+      "Waktu: " + new Date().toISOString(),
+      "", "Catatan:", $("log").textContent.slice(0, 4000),
+    ].join("\n");
+    try { await navigator.clipboard.writeText(lines); toast("Laporan disalin. Tempel ke pesan untuk pengembang."); }
+    catch (_) { toast("Tidak bisa menyalin. Coba lagi."); }
+  };
+}
+initReport();
 
 // ---------- Mulai ----------
 async function init() {
