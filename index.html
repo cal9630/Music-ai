@@ -191,6 +191,31 @@
   button:active { transform:scale(.93); }
   .ctrl button:active { transform:scale(.88); }
   @media (prefers-reduced-motion:reduce) { .page-in, .art.swap, .txt-in, .toast { animation:none; } button:active { transform:none; } }
+  /* Panduan awal */
+  .ob { position:fixed; inset:0; z-index:60; display:flex; align-items:center; justify-content:center; padding:20px;
+        background:radial-gradient(120% 70% at 50% 0%, #0f6b7a 0%, rgba(6,34,43,.96) 70%), var(--ink); overflow-y:auto; }
+  .ob-card { width:min(100%,420px); text-align:center; animation:pageIn .35s cubic-bezier(.2,.7,.2,1) both; }
+  .ob-ico { width:92px; height:92px; margin:0 auto 22px; border-radius:28px; display:grid; place-items:center;
+            background:linear-gradient(145deg,#19c4c4,#0b4f6c); box-shadow:0 14px 40px rgba(25,196,196,.28); }
+  .ob-ico svg { width:46px; height:46px; fill:#effffd; }
+  .ob h2 { font-size:1.55rem; margin:0 0 10px; letter-spacing:-.02em; }
+  .ob p { color:var(--muted); line-height:1.6; margin:0 0 10px; font-size:.98rem; }
+  .ob-extra { margin:18px 0 6px; display:grid; gap:10px; }
+  .ob-tip { text-align:left; background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:12px 14px; font-size:.88rem; color:var(--fg); line-height:1.5; }
+  .ob-ok { color:var(--signal); font-weight:700; }
+  .ob-dots { display:flex; justify-content:center; gap:7px; margin:24px 0 18px; }
+  .ob-dots i { width:7px; height:7px; border-radius:99px; background:rgba(255,255,255,.22); transition:width .25s, background .25s; }
+  .ob-dots i.on { width:22px; background:var(--signal); }
+  .ob-acts { display:flex; gap:10px; }
+  .ob-acts button { flex:1; padding:14px; border-radius:16px; font-weight:700; }
+  .ob .primary { background:linear-gradient(135deg,#7ff0e6,#19c4c4); color:var(--ink); }
+  .ob .ghost { background:var(--panel); border:1px solid var(--line); color:var(--fg); }
+  .ob .act { background:rgba(127,240,230,.14); border:1px solid rgba(127,240,230,.4); color:var(--signal); padding:13px; border-radius:16px; font-weight:700; }
+  .warn { margin-top:12px; display:flex; gap:12px; align-items:center; border-color:rgba(255,200,87,.45); background:rgba(255,200,87,.1); }
+  .warn b { display:block; margin-bottom:2px; }
+  .warn button { flex:none; padding:10px 14px; border-radius:14px; background:#ffd36b; color:#2b1d00; font-weight:700; }
+  .tryrow { display:flex; flex-wrap:wrap; gap:8px; }
+  .tryrow button { padding:9px 14px; border-radius:99px; background:var(--panel); border:1px solid var(--line); font-size:.86rem; color:var(--fg); }
 </style>
 </head>
 <body>
@@ -245,9 +270,18 @@
     <div class="cal-text"><b id="calTitle">Mode Cal mati</b><span id="calSub">Ketuk untuk membiarkan Cal mendengarkan, bahkan saat layar mati.</span></div>
   </section>
 
+  <section class="card warn hidden" id="batWarn">
+    <div class="hint"><b>Cal bisa berhenti saat layar mati</b>HP kamu masih membatasi baterai untuk Cal Wave.</div>
+    <button id="batWarnBtn">Perbaiki</button>
+  </section>
+
   <div class="chip hidden" id="routeChip"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9v7a2 2 0 0 0 2 2h2v-8H5v-1a7 7 0 0 1 14 0v1h-2v8h2a2 2 0 0 0 2-2v-7a9 9 0 0 0-9-9z"/></svg><span id="routeTxt">Speaker HP</span></div>
 
   <button id="micBtn">Bicara sekarang</button>
+
+  <section id="trySec"><h2 class="sec">Coba ucapkan</h2>
+    <div class="tryrow" id="tryRow"></div>
+    <p class="hint" style="margin-top:10px">Ketuk salah satu untuk mencobanya, atau ucapkan "Cal" lalu kalimatnya.</p></section>
 
   <section id="albumsSec" class="hidden"><h2 class="sec" id="albumsTitle">Album lain</h2><div class="row" id="albumRow"></div></section>
   <section id="laterSec" class="hidden"><h2 class="sec">Putar nanti</h2><div class="row" id="laterRow"></div></section>
@@ -314,6 +348,7 @@
   <details>
     <summary>Cara pakai</summary>
     <div class="body">
+      <button id="obAgain" class="apk-only hidden" style="margin-bottom:12px;padding:12px 16px;border-radius:14px;background:rgba(127,240,230,.14);border:1px solid rgba(127,240,230,.4);color:var(--signal);font-weight:700">Buka panduan awal</button>
       <p class="hint"><b>Mode Cal:</b> ketuk tombol mikrofon bulat, lalu layar boleh mati. Ucapkan "Cal", tunggu bunyi <b>ting</b> (musik mengecil), lalu ucapkan perintahmu. Selama aktif ada notifikasi "Cal sedang mendengarkan"; ketuk <b>Berhenti</b> di sana atau tombolnya lagi untuk mematikan.</p>
       <p class="hint"><b>Perintah:</b> "putar", "jeda", "ganti", "sebelumnya", "putar [judul atau artis]", , "volume 50", atau bebas seperti "putar yang santai buat belajar".</p>
     </div>
@@ -363,6 +398,18 @@
     </div>
   </div>
 </div>
+<!-- Panduan awal (hanya di APK) -->
+<div class="ob hidden" id="onboard" role="dialog" aria-modal="true" aria-labelledby="obTitle">
+  <div class="ob-card" id="obCard">
+    <div class="ob-ico" id="obIco"></div>
+    <h2 id="obTitle"></h2>
+    <p id="obText"></p>
+    <div class="ob-extra" id="obExtra"></div>
+    <div class="ob-dots" id="obDots"></div>
+    <div class="ob-acts"><button class="ghost" id="obSkip">Lewati</button><button class="primary" id="obNext">Lanjut</button></div>
+  </div>
+</div>
+
 <div class="toast hidden" id="toast"></div>
 
 <script>
@@ -1115,6 +1162,7 @@ async function initBackground() {
   try { $("wakeInput").value = localStorage.getItem("wake_word") || "cal"; } catch (_) {}
   setBgUI(!!st.running);
   await syncTokensFromNative();
+  initOnboarding();
 
   $("bgBtn").onclick = async () => {
     try {
@@ -1483,6 +1531,92 @@ function initRoute() {
   setInterval(() => { if (!document.hidden) pollRoute(); }, 4000);
   document.addEventListener("visibilitychange", () => { if (!document.hidden) pollRoute(); });
 }
+
+
+// ---------- Panduan awal, peringatan baterai, contoh ucapan ----------
+const TRY_PHRASES = ["Putar lagu populer", "Lagu terbaru", "Acak lagu", "Naikkan volume", "Matikan musik 30 menit lagi", "Suka lagu ini"];
+function initTryChips() {
+  const row = $("tryRow");
+  if (row.childElementCount) return;
+  for (const ph of TRY_PHRASES) {
+    const b = document.createElement("button");
+    b.textContent = ph;
+    b.onclick = async () => {
+      try { await handleCommand(ph.toLowerCase()); refreshSoon(); } catch (e) { toast(e && e.message ? e.message : "Gagal"); }
+    };
+    row.appendChild(b);
+  }
+}
+
+function brandTip() {
+  const ua = navigator.userAgent || "";
+  if (/vivo|iqoo/i.test(ua)) return "Di Vivo: buka Pengaturan, lalu Baterai, lalu pengelolaan konsumsi daya latar belakang, dan izinkan Cal Wave dan Spotify. Nyalakan juga Mulai otomatis bila ada.";
+  if (/oppo|realme|oneplus|CPH\d|RMX\d/i.test(ua)) return "Di Oppo, Realme, dan OnePlus: buka info aplikasi, lalu Penggunaan baterai, dan izinkan aktivitas latar belakang serta Mulai otomatis untuk Cal Wave dan Spotify.";
+  if (/xiaomi|redmi|poco|miui|\bM2\d{3}/i.test(ua)) return "Di Xiaomi, Redmi, dan Poco: buka info aplikasi, lalu Hemat baterai, pilih Tanpa batasan, dan nyalakan Mulai otomatis untuk Cal Wave dan Spotify.";
+  if (/samsung|SM-/i.test(ua)) return "Di Samsung: buka Pengaturan, Baterai, Batas penggunaan di latar belakang, lalu keluarkan Cal Wave dan Spotify dari daftar aplikasi tidur.";
+  if (/huawei|honor/i.test(ua)) return "Di Huawei dan Honor: buka info aplikasi, lalu Baterai, dan matikan pengelolaan otomatis untuk Cal Wave dan Spotify.";
+  return "Buka info aplikasi, lalu Baterai, dan pilih Tidak dibatasi untuk Cal Wave dan Spotify. Nyalakan Mulai otomatis bila HP-mu punya menu itu.";
+}
+
+const OB_ICONS = {
+  wave: '<svg viewBox="0 0 24 24"><path d="M4 10h2v4H4zm4-4h2v12H8zm4-3h2v18h-2zm4 4h2v10h-2zm4 3h2v4h-2z"/></svg>',
+  mic: '<svg viewBox="0 0 24 24"><path d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11z"/></svg>',
+  bat: '<svg viewBox="0 0 24 24"><path d="M16 4h-2V2h-4v2H8a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2zm-3 13-1-4H9l4-6 1 4h3z"/></svg>',
+  spotify: '<svg viewBox="0 0 24 24"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3z"/></svg>',
+  go: '<svg viewBox="0 0 24 24"><path d="M12 2l2.2 6.8L21 11l-6.8 2.2L12 20l-2.2-6.8L3 11l6.8-2.2z"/></svg>',
+};
+let obStep = 0;
+const OB_STEPS = [
+  { ico: "wave", title: "Selamat datang di Cal Wave", text: "Kendalikan Spotify dengan suara. Ucapkan \"Cal\", tunggu bunyi ting, lalu bilang lagu yang kamu mau. Butuh akun Spotify Premium dan aplikasi Spotify di HP.", next: "Mulai" },
+  { ico: "mic", title: "Izinkan mikrofon", text: "Cal mendengarkan kata \"Cal\" langsung di HP-mu, tanpa internet. Rekaman suara tidak disimpan.",
+    extra(box) { addAct(box, "Beri izin mikrofon dan notifikasi", async (btn) => {
+      try { if (NativeSR) { const p = await NativeSR.requestPermissions(); if (p.speechRecognition !== "granted") throw new Error("Izin ditolak"); } await VoiceSvc.requestNotificationPermission(); btn.outerHTML = '<div class="ob-tip ob-ok">Izin sudah diberikan</div>'; }
+      catch (e) { toast("Izin belum diberikan. Coba lagi atau atur lewat pengaturan HP."); }
+    }); } },
+  { ico: "bat", title: "Jaga Cal tetap hidup", text: "Supaya Cal tetap mendengar saat layar mati, izinkan Cal Wave berjalan di latar belakang. Di halaman yang terbuka, pilih Semua aplikasi, cari Cal Wave, lalu pilih Tidak dioptimalkan.",
+    extra(box) { addAct(box, "Buka pengaturan baterai", () => VoiceSvc.openBatterySettings().catch(() => toast("Tidak bisa membuka pengaturan"))); tip(box, brandTip()); } },
+  { ico: "spotify", title: "Jangan lupa Spotify", text: "Cal hanya mengendalikan Spotify. Kalau Spotify dimatikan sistem, musik tidak bisa dimulai. Berikan izin latar belakang yang sama untuk Spotify, lalu buka dan putar satu lagu sekali.",
+    extra(box) { tip(box, brandTip()); } },
+  { ico: "go", title: "Coba sekarang", text: "Nyalakan Mode Cal, kunci layar, lalu ucapkan \"Cal, putar lagu populer\". Mode ini bisa dimatikan kapan saja dari tombol mikrofon di Beranda.",
+    extra(box) { addAct(box, "Nyalakan Mode Cal", async (btn) => {
+      try { await startBackground(); setBgUI(true); btn.outerHTML = '<div class="ob-tip ob-ok">Mode Cal aktif</div>'; }
+      catch (e) { toast(e && e.message ? e.message : "Belum bisa dinyalakan"); }
+    }); }, next: "Selesai" },
+];
+function addAct(box, label, fn) { const b = document.createElement("button"); b.className = "act"; b.textContent = label; b.onclick = () => fn(b); box.appendChild(b); }
+function tip(box, text) { const d = document.createElement("div"); d.className = "ob-tip"; d.textContent = text; box.appendChild(d); }
+function renderOb() {
+  const st = OB_STEPS[obStep];
+  $("obIco").innerHTML = OB_ICONS[st.ico];
+  $("obTitle").textContent = st.title;
+  $("obText").textContent = st.text;
+  const box = $("obExtra"); box.innerHTML = "";
+  if (st.extra) st.extra(box);
+  $("obDots").innerHTML = OB_STEPS.map((_, i) => '<i class="' + (i === obStep ? "on" : "") + '"></i>').join("");
+  $("obNext").textContent = st.next || "Lanjut";
+  $("obSkip").classList.toggle("hidden", obStep === OB_STEPS.length - 1);
+  const c = $("obCard"); c.style.animation = "none"; void c.offsetWidth; c.style.animation = "";
+}
+function closeOb() { $("onboard").classList.add("hidden"); try { localStorage.setItem("onboarded", "1"); } catch (_) { /* abaikan */ } checkBattery(); }
+function openOb() { obStep = 0; renderOb(); $("onboard").classList.remove("hidden"); }
+async function checkBattery() {
+  try {
+    const r = await VoiceSvc.batteryStatus();
+    $("batWarn").classList.toggle("hidden", !!r.ignoring);
+  } catch (_) { /* APK lama */ }
+}
+function initOnboarding() {
+  $("obNext").onclick = () => { if (obStep >= OB_STEPS.length - 1) closeOb(); else { obStep++; renderOb(); } };
+  $("obSkip").onclick = closeOb;
+  $("obAgain").onclick = openOb;
+  $("batWarnBtn").onclick = () => VoiceSvc.openBatterySettings().catch(() => {});
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) checkBattery(); });
+  checkBattery();
+  let done = false;
+  try { done = localStorage.getItem("onboarded") === "1"; } catch (_) { /* abaikan */ }
+  if (!done) openOb();
+}
+initTryChips();
 
 // ---------- Mulai ----------
 async function init() {

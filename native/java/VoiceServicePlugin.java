@@ -246,4 +246,18 @@ public class VoiceServicePlugin extends Plugin {
         new SpotifyApi(getContext()).wakeSpotify();
         call.resolve();
     }
+
+    /** Apakah aplikasi sudah dikecualikan dari penghematan baterai. */
+    @PluginMethod
+    public void batteryStatus(PluginCall call) {
+        boolean ok = true;
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            ok = pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+        } catch (Throwable ignored) {
+        }
+        JSObject ret = new JSObject();
+        ret.put("ignoring", ok);
+        call.resolve(ret);
+    }
 }
