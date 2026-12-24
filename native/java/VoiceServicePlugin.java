@@ -239,4 +239,25 @@ public class VoiceServicePlugin extends Plugin {
         prefs().edit().putBoolean("speak", Boolean.TRUE.equals(call.getBoolean("on", true))).apply();
         call.resolve();
     }
+
+    /** Membangunkan Spotify yang tertidur lewat tombol media Play. */
+    @PluginMethod
+    public void wakeSpotify(PluginCall call) {
+        new SpotifyApi(getContext()).wakeSpotify();
+        call.resolve();
+    }
+
+    /** Apakah aplikasi sudah dikecualikan dari penghematan baterai. */
+    @PluginMethod
+    public void batteryStatus(PluginCall call) {
+        boolean ok = true;
+        try {
+            android.os.PowerManager pm = (android.os.PowerManager) getContext().getSystemService(Context.POWER_SERVICE);
+            ok = pm.isIgnoringBatteryOptimizations(getContext().getPackageName());
+        } catch (Throwable ignored) {
+        }
+        JSObject ret = new JSObject();
+        ret.put("ignoring", ok);
+        call.resolve(ret);
+    }
 }
