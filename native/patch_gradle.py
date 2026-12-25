@@ -12,7 +12,7 @@ if marker not in s:
 if "vosk-android" not in s:
     add = (
         "\n    implementation 'net.java.dev.jna:jna:5.13.0@aar'"
-        "\n    implementation 'com.alphacephei:vosk-android:0.3.47'"
+        "\n    implementation 'com.alphacephei:vosk-android:0.3.75'"
     )
     s = s.replace(marker, marker + add, 1)
 # Hanya arsitektur HP Android modern, supaya APK tidak membengkak
