@@ -2,6 +2,10 @@ name: Build APK
 
 on:
   workflow_dispatch:
+    inputs:
+      vosk:
+        description: "Versi Vosk (0.3.47 stabil untuk HP sendiri, 0.3.75 untuk Play Store)"
+        default: "0.3.47"
   push:
     branches: [apk]
 
@@ -30,6 +34,7 @@ jobs:
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.1.0"
+          VOSK_VERSION: ${{ inputs.vosk || '0.3.47' }}
         run: |
           npx cap add android
           bash native/apply.sh
