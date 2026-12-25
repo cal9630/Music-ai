@@ -27,6 +27,9 @@ jobs:
         run: npm install --no-audit --no-fund
 
       - name: Create Android project
+        env:
+          VERSION_CODE: ${{ github.run_number }}
+          VERSION_NAME: "1.1.0"
         run: |
           npx cap add android
           bash native/apply.sh
@@ -47,6 +50,21 @@ jobs:
           chmod +x gradlew
           ./gradlew assembleDebug --no-daemon
 
+      - name: Cek keselarasan 16 KB (info untuk Play Store)
+        continue-on-error: true
+        run: |
+          ZA=$(ls $ANDROID_HOME/build-tools/*/zipalign | tail -1)
+          echo "Memeriksa pustaka native di APK..."
+          $ZA -c -P 16 -v 4 android/app/build/outputs/apk/debug/app-debug.apk | grep -E "\.so" | head -30 || true
+          grep -n "targetSdk\|compileSdk" android/variables.gradle || true
+
+      - name: Info Vosk (versi tersedia dan keselarasan ELF)
+        continue-on-error: true
+        run: |
+          curl -fsSL https://repo1.maven.org/maven2/com/alphacephei/vosk-android/maven-metadata.xml | grep -E "<(latest|release|version)>" | tail -8 || true
+          mkdir -p /tmp/elf && cd /tmp/elf && unzip -oq "$GITHUB_WORKSPACE/android/app/build/outputs/apk/debug/app-debug.apk" 'lib/arm64-v8a/*'
+          for f in lib/arm64-v8a/*.so; do echo "$f: $(readelf -lW $f | awk '/LOAD/{print $NF}' | sort -u | tr '\n' ' ')"; done
+
       - name: Keep APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
@@ -64,3 +82,26 @@ jobs:
             --title "Musik Suara (APK terbaru)" \
             --notes "APK debug, dibangun otomatis oleh GitHub Actions." \
             --prerelease
+
+      - name: Build signed release (AAB dan APK) bila kunci tersedia
+        env:
+          KS_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KS_B64" ]; then echo "Kunci rilis belum dipasang, langkah ini dilewati."; exit 0; fi
+          echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          export KEYSTORE_PATH="$RUNNER_TEMP/release.jks"
+          cd android
+          ./gradlew bundleRelease assembleRelease --no-daemon
+          mkdir -p ../release-out
+          cp app/build/outputs/bundle/release/app-release.aab ../release-out/cal-wave.aab
+          cp app/build/outputs/apk/release/app-release.apk ../release-out/cal-wave-release.apk
+
+      - name: Simpan hasil rilis (privat, hanya artifact)
+        if: hashFiles('release-out/cal-wave.aab') != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: cal-wave-release
+          path: release-out/
