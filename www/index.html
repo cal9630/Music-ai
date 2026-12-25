@@ -326,6 +326,16 @@
     </div>
   </details>
 
+  <details id="diagBox" class="apk-only hidden">
+    <summary>Diagnosa mikrofon</summary>
+    <div class="body">
+      <p class="hint">Buka halaman ini, nyalakan Mode Cal, lalu ucapkan "Cal". Kalau batang bergerak tapi kata "cal" tidak muncul, mikrofon bekerja tapi Cal salah dengar. Kalau batang diam, mikrofon tidak menangkap suara.</p>
+      <div style="height:14px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden;margin:8px 0"><div id="diagBar" style="height:100%;width:0;background:linear-gradient(90deg,#19c4c4,#7ff0e6);transition:width .15s"></div></div>
+      <p class="hint" id="diagState">...</p>
+      <p class="hint">Terdengar oleh Cal: <b id="diagHeard">-</b></p>
+    </div>
+  </details>
+
   <details open id="devBox" class="apk-only hidden">
     <summary>Perangkat suara</summary>
     <div class="body">
@@ -1167,6 +1177,7 @@ async function initBackground() {
   setBgUI(!!st.running);
   await syncTokensFromNative();
   initOnboarding();
+  initDiag();
 
   $("bgBtn").onclick = async () => {
     try {
@@ -1642,6 +1653,25 @@ function initReport() {
   };
 }
 initReport();
+
+
+let diagTimer = null;
+function initDiag() {
+  $("diagBox").classList.remove("hidden");
+  $("diagBox").addEventListener("toggle", () => {
+    clearInterval(diagTimer);
+    if (!$("diagBox").open) return;
+    diagTimer = setInterval(async () => {
+      try {
+        const d = await VoiceSvc.getMicDebug();
+        $("diagBar").style.width = Math.max(2, d.level) + "%";
+        $("diagState").textContent = (d.alive ? "Pendengar hidup" : "Pendengar mati atau Mode Cal belum menyala") +
+          ". Mikrofon: " + (d.status === "bt" ? "headset Bluetooth" : "HP atau headset kabel") + ". Penguat: " + d.gain + "x.";
+        $("diagHeard").textContent = d.heard || "-";
+      } catch (_) { $("diagState").textContent = "Perlu APK versi terbaru."; clearInterval(diagTimer); }
+    }, 400);
+  });
+}
 
 // ---------- Mulai ----------
 async function init() {

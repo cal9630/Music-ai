@@ -24,7 +24,7 @@ Urutan yang aman. Centang satu per satu.
 ## 3. Syarat teknis Google
 - [ ] Format **AAB** (sudah dihasilkan workflow).
 - [ ] Target API: aplikasi baru dan pembaruan harus menargetkan Android 16 (API 36) mulai 31 Agustus 2026 (cek di Bantuan Google Play). Periksa nilai targetSdk dari Capacitor.
-- [ ] Dukungan halaman memori **16 KB** untuk target API 35 ke atas. Pustaka native Vosk dan JNA harus lolos. Langkah "Cek keselarasan 16 KB" di workflow mencetak hasilnya. Kalau gagal, perlu versi Vosk/JNA yang lebih baru.
+- [ ] Dukungan halaman memori **16 KB** untuk target API 35 ke atas. Pustaka native Vosk dan JNA harus lolos. Langkah "Cek keselarasan 16 KB" di workflow mencetak hasilnya. Vosk 0.3.47 (bawaan) belum 16 KB. Vosk 0.3.75 sudah, tapi perlu dites dulu di HP. Jalankan workflow "Build APK" dengan isian vosk = 0.3.75 untuk membuat versi Play Store.
 
 ## 4. Isi listing
 - [ ] Teks toko: `STORE_LISTING.md`.
