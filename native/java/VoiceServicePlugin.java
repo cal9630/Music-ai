@@ -260,4 +260,15 @@ public class VoiceServicePlugin extends Plugin {
         ret.put("ignoring", ok);
         call.resolve(ret);
     }
+
+    @PluginMethod
+    public void getMicDebug(PluginCall call) {
+        JSObject ret = new JSObject();
+        ret.put("level", VoiceService.micLevel);
+        ret.put("heard", VoiceService.heardText);
+        ret.put("alive", System.currentTimeMillis() - VoiceService.loopAt < 3000);
+        ret.put("status", VoiceService.micStatus);
+        ret.put("gain", VoiceService.lastGain);
+        call.resolve(ret);
+    }
 }

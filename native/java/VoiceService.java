@@ -94,6 +94,11 @@ public class VoiceService extends Service {
     private AudioFocusRequest ttsFocus;
     /** Status mikrofon untuk ditampilkan di halaman: phone, bt, atau bt_failed. */
     static volatile String micStatus = "phone";
+    // Data diagnosa untuk halaman Profil
+    static volatile int micLevel = 0;
+    static volatile String heardText = "";
+    static volatile long loopAt = 0;
+    static volatile int lastGain = 1;
     private boolean legacy = false;
 
     private Thread wakeThread;
@@ -488,6 +493,13 @@ public class VoiceService extends Service {
                         break;
                     }
                 }
+                {
+                    int pk = 0;
+                    for (int k = 0; k < n; k++) pk = Math.max(pk, Math.abs((int) buf[k]));
+                    micLevel = Math.min(100, pk / 327);
+                    loopAt = System.currentTimeMillis();
+                    lastGain = gain;
+                }
                 // Penguat suara sesuai pengaturan perangkat (dibatasi) supaya ucapan pelan tetap terdeteksi saat ada musik
                 for (int k = 0; k < n; k++) {
                     int v = buf[k] * gain;
@@ -499,6 +511,7 @@ public class VoiceService extends Service {
                 } else {
                     text = new JSONObject(rcg.getPartialResult()).optString("partial", "");
                 }
+                if (!text.isEmpty()) heardText = text;
                 if (!text.isEmpty() && hasWake(text)) {
                     detected = true;
                     break;
