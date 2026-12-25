@@ -58,6 +58,13 @@ jobs:
           $ZA -c -P 16 -v 4 android/app/build/outputs/apk/debug/app-debug.apk | grep -E "\.so" | head -30 || true
           grep -n "targetSdk\|compileSdk" android/variables.gradle || true
 
+      - name: Info Vosk (versi tersedia dan keselarasan ELF)
+        continue-on-error: true
+        run: |
+          curl -fsSL https://repo1.maven.org/maven2/com/alphacephei/vosk-android/maven-metadata.xml | grep -E "<(latest|release|version)>" | tail -8 || true
+          mkdir -p /tmp/elf && cd /tmp/elf && unzip -oq "$GITHUB_WORKSPACE/android/app/build/outputs/apk/debug/app-debug.apk" 'lib/arm64-v8a/*'
+          for f in lib/arm64-v8a/*.so; do echo "$f: $(readelf -lW $f | awk '/LOAD/{print $NF}' | sort -u | tr '\n' ' ')"; done
+
       - name: Keep APK as workflow artifact
         uses: actions/upload-artifact@v4
         with:
