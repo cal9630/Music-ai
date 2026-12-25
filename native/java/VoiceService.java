@@ -472,8 +472,11 @@ public class VoiceService extends Service {
 
             final int gain = getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getInt("wakeGain", 3);
             short[] buf = new short[2048];
+            float effGain = gain;
             int tick = 0;
             int peak = 0;
+            float env = 0f;   // puncak suara yang mengecil perlahan, dasar penguat otomatis
+            float ag = 3f;    // penguat otomatis
             while (running && !wakeStop) {
                 if (++tick % 40 == 0 && (btMicWanted() && !btBroken) != btWanted) {
                     restartWake = true; // pengaturan mikrofon Bluetooth berubah, mulai ulang pendengar
@@ -496,13 +499,20 @@ public class VoiceService extends Service {
                 {
                     int pk = 0;
                     for (int k = 0; k < n; k++) pk = Math.max(pk, Math.abs((int) buf[k]));
-                    micLevel = Math.min(100, pk / 327);
+                    // Tampilan diagnosa memakai skala desibel supaya suara pelan dan jauh tetap terlihat
+                    double db = 20.0 * Math.log10(Math.max(pk, 1) / 32768.0);
+                    micLevel = (int) Math.max(0, Math.min(100, (db + 70.0) / 70.0 * 100.0));
                     loopAt = System.currentTimeMillis();
-                    lastGain = gain;
+                    // Penguat otomatis: suara jauh dan pelan dinaikkan sampai batas aman, derau diam tidak ikut dinaikkan
+                    env = Math.max(pk, env * 0.99f);
+                    float want = env < 40f ? 3f : Math.max(1f, Math.min(40f, 9000f / env));
+                    ag += (want - ag) * (want < ag ? 0.5f : 0.05f);
+                    effGain = Math.max(1f, Math.min(40f, ag * gain / 3f));
+                    lastGain = Math.round(effGain);
                 }
                 // Penguat suara sesuai pengaturan perangkat (dibatasi) supaya ucapan pelan tetap terdeteksi saat ada musik
                 for (int k = 0; k < n; k++) {
-                    int v = buf[k] * gain;
+                    int v = (int) (buf[k] * effGain);
                     buf[k] = (short) (v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
                 }
                 String text;

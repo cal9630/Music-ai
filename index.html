@@ -1666,7 +1666,7 @@ function initDiag() {
         const d = await VoiceSvc.getMicDebug();
         $("diagBar").style.width = Math.max(2, d.level) + "%";
         $("diagState").textContent = (d.alive ? "Pendengar hidup" : "Pendengar mati atau Mode Cal belum menyala") +
-          ". Mikrofon: " + (d.status === "bt" ? "headset Bluetooth" : "HP atau headset kabel") + ". Penguat: " + d.gain + "x.";
+          ". Mikrofon: " + (d.status === "bt" ? "headset Bluetooth" : "HP atau headset kabel") + ". Penguat otomatis: " + d.gain + "x.";
         $("diagHeard").textContent = d.heard || "-";
       } catch (_) { $("diagState").textContent = "Perlu APK versi terbaru."; clearInterval(diagTimer); }
     }, 400);
