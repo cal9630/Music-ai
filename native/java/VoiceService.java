@@ -344,11 +344,38 @@ public class VoiceService extends Service {
     }
 
     // ---------- Mode utama: menunggu kata pemicu ----------
+    private int noHeadsetTicks = 0;
+
+    private boolean headsetPresent() {
+        try {
+            AudioManager am = getSystemService(AudioManager.class);
+            for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                int t = d.getType();
+                if (t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP || t == AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                        || t == AudioDeviceInfo.TYPE_WIRED_HEADSET || t == AudioDeviceInfo.TYPE_WIRED_HEADPHONES
+                        || t == AudioDeviceInfo.TYPE_USB_HEADSET || t == 26 || t == 27) return true;
+            }
+            return false;
+        } catch (Throwable e) {
+            return true; // bila tidak bisa dicek, jangan matikan
+        }
+    }
+
     private final Runnable keepAliveTick = new Runnable() {
         @Override
         public void run() {
             if (!running) return;
             if (state == ST_WAKE) exec.execute(router::keepAlive);
+            if (getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getBoolean("headsetOnly", false)) {
+                noHeadsetTicks = headsetPresent() ? 0 : noHeadsetTicks + 1;
+                if (noHeadsetTicks >= 3) { // sekitar satu menit tanpa headset
+                    notifyText("Headset dicabut, Mode Cal dimatikan untuk menghemat baterai.");
+                    stopSelf();
+                    return;
+                }
+            } else {
+                noHeadsetTicks = 0;
+            }
             main.postDelayed(this, 20000);
         }
     };

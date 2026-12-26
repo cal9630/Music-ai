@@ -271,4 +271,11 @@ public class VoiceServicePlugin extends Plugin {
         ret.put("gain", VoiceService.lastGain);
         call.resolve(ret);
     }
+
+    /** Mode hemat baterai: matikan Mode Cal bila headset dicabut. */
+    @PluginMethod
+    public void setHeadsetOnly(PluginCall call) {
+        prefs().edit().putBoolean("headsetOnly", Boolean.TRUE.equals(call.getBoolean("on", false))).apply();
+        call.resolve();
+    }
 }

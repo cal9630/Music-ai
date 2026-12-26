@@ -304,6 +304,9 @@
       <label class="f apk-only hidden" id="dingRow">Volume bunyi "ting" (0 = tanpa bunyi) <span class="val" id="dingVal"></span>
         <input type="range" id="dingSlider" min="0" max="100" value="70"></label>
       <button class="btn2 apk-only hidden" id="dingTest">Coba bunyi ting</button>
+      <label class="f apk-only hidden" id="headsetOnlyRow" style="grid-template-columns:1fr auto">Matikan Mode Cal bila headset dicabut
+        <input type="checkbox" id="headsetOnly" style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
+      <p class="hint apk-only hidden" id="headsetOnlyHint">Menghemat baterai. Cal berhenti mendengarkan setelah headset terlepas sekitar satu menit.</p>
       <label class="f" style="grid-template-columns:1fr auto">Tampilkan lirik lagu
         <input type="checkbox" id="lyricsOn" style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
       <label class="f">Bahasa perintah
@@ -489,18 +492,34 @@ function logout() {
 }
 
 // ---------- Panggilan ke Spotify ----------
+function friendlySpotifyError(status, raw) {
+  if (status === 401) return "Sesi Spotify habis. Buka Profil, keluar, lalu masuk lagi.";
+  if (/premium/i.test(raw)) return "Fitur ini butuh Spotify Premium.";
+  if (status === 429) return "Spotify sedang sibuk. Coba lagi sebentar lagi.";
+  if (status >= 500) return "Spotify sedang bermasalah. Coba lagi nanti.";
+  if (status === 404 && /device/i.test(raw)) return "Spotify belum aktif di HP. Buka aplikasi Spotify sekali, lalu coba lagi.";
+  return raw || "Terjadi kesalahan (" + status + "). Coba lagi.";
+}
 async function api(method, path, body) {
   const token = await getToken();
-  const res = await fetch("https://api.spotify.com/v1" + path, {
-    method,
-    headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
-    body: body ? JSON.stringify(body) : undefined,
-  });
+  let res;
+  try {
+    res = await fetch("https://api.spotify.com/v1" + path, {
+      method,
+      headers: { Authorization: "Bearer " + token, "Content-Type": "application/json" },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+  } catch (_) {
+    const ne = new Error("Tidak ada internet. Cek koneksi, lalu coba lagi.");
+    ne.status = 0;
+    throw ne;
+  }
   const text = await res.text();
   let data = {};
   try { data = text ? JSON.parse(text) : {}; } catch (_) { data = {}; } // balasan bukan JSON dianggap sukses kosong
   if (!res.ok) {
-    const err = new Error((data.error && data.error.message) || "Error " + res.status);
+    const raw = (data.error && data.error.message) || "";
+    const err = new Error(friendlySpotifyError(res.status, raw));
     err.status = res.status;
     throw err;
   }
@@ -931,6 +950,25 @@ const RX_X = {
   like: /\b(suka|like|simpan|favorit)\b/,
   notLike: /\b(tidak|gak|nggak|ga|jangan|hapus|batal|unlike)\b/,
 };
+
+const MOODS = [
+  [/\b(santai|rileks|relax|chill|tenang|menenangkan)\b/, "chill relax acoustic", "santai"],
+  [/\b(semangat|olahraga|gym|workout|lari|joging)\b/, "workout energy", "semangat"],
+  [/\b(fokus|belajar|kerja|konsentrasi)\b/, "focus lofi instrumental", "fokus"],
+  [/\b(sedih|galau|patah hati)\b/, "sad heartbreak songs", "sedih"],
+  [/\b(tidur|pengantar tidur)\b/, "sleep calm piano", "tidur"],
+  [/\b(pesta|dance|joget)\b/, "party dance hits", "pesta"],
+  [/\b(romantis|cinta)\b/, "romantic love songs", "romantis"],
+  [/\b(perjalanan|mengemudi|road trip)\b/, "road trip driving", "perjalanan"],
+  [/\b(bahagia|ceria|gembira)\b/, "happy feel good", "ceria"],
+];
+const RX_MOOD_PREFIX = /^(?:putar|setel|mainkan|play)\s+(?:lagu\s+|musik\s+)?(?:yang\s+|untuk\s+|buat\s+|suasana\s+)(.+)$/;
+function moodMatch(text) {
+  const m = text.match(RX_MOOD_PREFIX);
+  if (!m || m[1].split(/\s+/).length > 4) return null;
+  for (const [rx, q, label] of MOODS) if (rx.test(m[1])) return { q, label };
+  return null;
+}
 let sleepTimerId = null;
 async function extraCommands(text) {
   if (/^(putar|play|setel|mainkan|pasang|antre|tambah ke antrean)\s/.test(text) && !/^(putar|play) ulang( lagu)?( ini)?$/.test(text)) return null;
@@ -982,6 +1020,7 @@ async function extraCommands(text) {
 async function handleFastPatterns(text) {
   let m;
   { const x = await extraCommands(text); if (x) return x; }
+  { const mo = moodMatch(text); if (mo) { await actions.playQuery(mo.q); return "🎧 Suasana " + mo.label; } }
   if (!/^(putar|play|setel|mainkan|pasang)\s/.test(text) && !/\d/.test(text) && (RX_VOL_WORD.test(text) || RX_VOL_STRONG.test(text))) {
     const up = RX_VOL_UP.test(text), down = RX_VOL_DOWN.test(text);
     if (up !== down) {
@@ -1178,6 +1217,7 @@ async function initBackground() {
   await syncTokensFromNative();
   initOnboarding();
   initDiag();
+  initHeadsetOnly();
 
   $("bgBtn").onclick = async () => {
     try {
@@ -1654,6 +1694,22 @@ function initReport() {
 }
 initReport();
 
+
+
+function initHeadsetOnly() {
+  $("headsetOnlyRow").classList.remove("hidden");
+  $("headsetOnlyHint").classList.remove("hidden");
+  let on = false;
+  try { on = localStorage.getItem("headset_only") === "1"; } catch (_) { /* abaikan */ }
+  $("headsetOnly").checked = on;
+  const push = (v) => { try { VoiceSvc.setHeadsetOnly({ on: v }).catch(() => {}); } catch (_) { /* APK lama */ } };
+  if (on) push(true);
+  $("headsetOnly").onchange = () => {
+    const v = $("headsetOnly").checked;
+    try { localStorage.setItem("headset_only", v ? "1" : "0"); } catch (_) { /* abaikan */ }
+    push(v);
+  };
+}
 
 let diagTimer = null;
 function initDiag() {
