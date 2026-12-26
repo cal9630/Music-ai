@@ -8,7 +8,8 @@ import org.json.JSONObject;
 
 /** Mengubah ucapan jadi aksi Spotify. Logikanya sama dengan di halaman web. */
 public class CommandRouter {
-    private static final Pattern P_PAUSE = Pattern.compile("^(pause|stop|jeda|berhenti|hentikan|diam)$");
+    private static final Pattern P_PAUSE = Pattern.compile(
+            "^(?!.*\\b(putar|play|menit|jam|detik|timer)\\b)(?:\\S+\\s+){0,3}?\\b(pause|stop|jeda|jedakan|berhenti|hentikan|diam)\\b(?:\\s+\\S+){0,3}$|^matikan (musik|lagu)$");
     private static final Pattern P_NEXT = Pattern.compile("^(next|skip|ganti|selanjutnya|berikutnya)$");
     private static final Pattern P_PREV = Pattern.compile("^(previous|back|sebelumnya|kembali|balik)$");
     private static final Pattern P_RESUME = Pattern.compile("^(play|putar|lanjut|lanjutkan|mulai|resume)$");
@@ -198,7 +199,7 @@ public class CommandRouter {
         String text = raw.toLowerCase(Locale.ROOT).trim().replaceAll("[.!?,]", "").trim();
         if (text.isEmpty()) return "Perintah kosong";
 
-        if (P_PAUSE.matcher(text).matches()) {
+        if (P_PAUSE.matcher(text).find()) {
             markPaused();
             return "Jeda";
         }

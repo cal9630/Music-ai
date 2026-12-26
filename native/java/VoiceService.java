@@ -500,6 +500,8 @@ public class VoiceService extends Service {
             final int gain = getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getInt("wakeGain", 3);
             short[] buf = new short[2048];
             float effGain = gain;
+            int hits = 0;           // deteksi kata panggil berturut-turut
+            int voiceTicks = 0;     // sisa buffer sejak ada suara nyata (bukan derau yang dikuatkan)
             int tick = 0;
             int peak = 0;
             float env = 0f;   // puncak suara yang mengecil perlahan, dasar penguat otomatis
@@ -529,12 +531,13 @@ public class VoiceService extends Service {
                     // Tampilan diagnosa memakai skala desibel supaya suara pelan dan jauh tetap terlihat
                     double db = 20.0 * Math.log10(Math.max(pk, 1) / 32768.0);
                     micLevel = (int) Math.max(0, Math.min(100, (db + 70.0) / 70.0 * 100.0));
+                    if (pk >= 60) voiceTicks = 10; else if (voiceTicks > 0) voiceTicks--;
                     loopAt = System.currentTimeMillis();
                     // Penguat otomatis: suara jauh dan pelan dinaikkan sampai batas aman, derau diam tidak ikut dinaikkan
                     env = Math.max(pk, env * 0.99f);
-                    float want = env < 40f ? 3f : Math.max(1f, Math.min(40f, 9000f / env));
+                    float want = env < 40f ? 3f : Math.max(1f, Math.min(25f, 9000f / env));
                     ag += (want - ag) * (want < ag ? 0.5f : 0.05f);
-                    effGain = Math.max(1f, Math.min(40f, ag * gain / 3f));
+                    effGain = Math.max(1f, Math.min(25f, ag * gain / 3f));
                     lastGain = Math.round(effGain);
                 }
                 // Penguat suara sesuai pengaturan perangkat (dibatasi) supaya ucapan pelan tetap terdeteksi saat ada musik
@@ -543,15 +546,23 @@ public class VoiceService extends Service {
                     buf[k] = (short) (v > 32767 ? 32767 : (v < -32768 ? -32768 : v));
                 }
                 String text;
-                if (rcg.acceptWaveForm(buf, n)) {
+                final boolean isFinal = rcg.acceptWaveForm(buf, n);
+                if (isFinal) {
                     text = new JSONObject(rcg.getResult()).optString("text", "");
                 } else {
                     text = new JSONObject(rcg.getPartialResult()).optString("partial", "");
                 }
                 if (!text.isEmpty()) heardText = text;
                 if (!text.isEmpty() && hasWake(text)) {
-                    detected = true;
-                    break;
+                    hits++;
+                    // Harus ada suara nyata, dan terdengar dua kali berturut-turut atau sudah final,
+                    // supaya derau atau musik tidak memanggil Cal sendiri
+                    if (voiceTicks > 0 && (hits >= 2 || isFinal)) {
+                        detected = true;
+                        break;
+                    }
+                } else {
+                    hits = 0;
                 }
             }
         } catch (Throwable t) {

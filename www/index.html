@@ -216,6 +216,22 @@
   .warn button { flex:none; padding:10px 14px; border-radius:14px; background:#ffd36b; color:#2b1d00; font-weight:700; }
   .tryrow { display:flex; flex-wrap:wrap; gap:8px; }
   .tryrow button { padding:9px 14px; border-radius:99px; background:var(--panel); border:1px solid var(--line); font-size:.86rem; color:var(--fg); }
+  .searchbar { display:flex; gap:8px; margin:0 0 12px; }
+  .searchbar input { flex:1; min-width:0; padding:13px 16px; border-radius:16px; border:1px solid var(--line); background:var(--panel); color:var(--fg); font-size:1rem; }
+  .searchbar input::placeholder { color:var(--muted); }
+  .searchbar button { flex:none; width:50px; border-radius:16px; background:linear-gradient(135deg,#7ff0e6,#19c4c4); display:grid; place-items:center; }
+  .searchbar button svg { width:22px; height:22px; fill:var(--ink); }
+  button.srow, .srow .more, .sres-h button { background:transparent; border:0; color:var(--fg); font:inherit; }
+  .srow { display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:8px 4px; border-radius:12px; }
+  .srow img { width:48px; height:48px; border-radius:4px; object-fit:cover; background:rgba(255,255,255,.08); flex:none; }
+  .srow .st { min-width:0; flex:1; }
+  .srow .st b, .srow .st span { display:block; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .srow .st span { color:var(--muted); font-size:.85rem; }
+  .srow .more { flex:none; padding:8px 10px; color:var(--muted); font-size:1.2rem; }
+  .srow .st b { font-weight:600; color:var(--fg); }
+  .sres-h { display:flex; align-items:center; gap:8px; margin-bottom:6px; color:var(--muted); font-size:.8rem; }
+  .sres-h img { width:18px; height:18px; }
+  .sres-h button { margin-left:auto; color:var(--muted); padding:4px 8px; font-size:.8rem; }
 </style>
 </head>
 <body>
@@ -237,6 +253,11 @@
 <!-- Layar utama -->
 <div id="appView" class="hidden">
 <div id="pageHome">
+  <form class="searchbar" id="searchForm" role="search">
+    <input id="searchInput" type="search" placeholder="Cari lagu atau artis" enterkeyhint="search" autocomplete="off" autocapitalize="none" aria-label="Cari lagu atau artis">
+    <button type="submit" aria-label="Cari"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15.5 14h-.8l-.3-.3A6.5 6.5 0 1 0 14 15.5l.3.3v.8l5 5 1.5-1.5zm-6 0a4.5 4.5 0 1 1 0-9 4.5 4.5 0 0 1 0 9z"/></svg></button>
+  </form>
+  <section class="card hidden" id="searchRes" aria-live="polite"></section>
   <section class="card player">
     <div class="art" id="art">
       <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 3v10.55A4 4 0 1 0 14 17V7h4V3h-6z"/></svg>
@@ -873,7 +894,7 @@ async function refreshNow() {
 // ---------- Memahami perintah suara ----------
 // Perintah satu kata langsung dijalankan (cepat). Selain itu dikirim ke AI.
 const SIMPLE = {
-  pause: /^(pause|stop|jeda|berhenti|hentikan|diam)$/,
+  pause: /^(?!.*\b(putar|play|menit|jam|detik|timer)\b)(?:\S+\s+){0,3}?\b(pause|stop|jeda|jedakan|berhenti|hentikan|diam)\b(?:\s+\S+){0,3}$|^matikan (musik|lagu)$/,
   next: /^(next|skip|ganti|selanjutnya|berikutnya)$/,
   prev: /^(previous|back|sebelumnya|kembali|balik)$/,
   resume: /^(play|putar|lanjut|lanjutkan|mulai|resume)$/,
@@ -1710,6 +1731,74 @@ function initHeadsetOnly() {
     push(v);
   };
 }
+
+
+let searchSeq = 0;
+function searchItem(t) {
+  const imgs = (t.album && t.album.images) || [];
+  return {
+    type: "track", uri: t.uri, name: t.name,
+    artist: (t.artists || []).map((a) => a.name).join(", "),
+    cover: (imgs[1] || imgs[0] || {}).url || "",
+    year: t.album && t.album.release_date ? t.album.release_date.slice(0, 4) : "",
+  };
+}
+async function runSearch(q) {
+  const box = $("searchRes");
+  q = q.trim();
+  if (!q) { box.classList.add("hidden"); box.innerHTML = ""; return; }
+  const my = ++searchSeq;
+  box.classList.remove("hidden");
+  box.innerHTML = '<p class="hint">Mencari...</p>';
+  try {
+    const r = await api("GET", "/search?q=" + encodeURIComponent(q) + "&type=track&limit=10");
+    if (my !== searchSeq) return;
+    const items = ((r.tracks && r.tracks.items) || []).filter(Boolean).map(searchItem);
+    box.innerHTML = "";
+    const h = document.createElement("div");
+    h.className = "sres-h";
+    h.innerHTML = '<img src="assets/spotify-icon.svg" alt="Spotify"><span>Hasil dari Spotify</span>';
+    const close = document.createElement("button");
+    close.textContent = "Tutup";
+    close.onclick = () => { $("searchInput").value = ""; runSearch(""); };
+    h.appendChild(close);
+    box.appendChild(h);
+    if (!items.length) { const p = document.createElement("p"); p.className = "hint"; p.textContent = "Tidak ada hasil untuk \"" + q + "\". Coba kata lain."; box.appendChild(p); return; }
+    for (const it of items) {
+      const row = document.createElement("div");
+      row.className = "srow";
+      const play = document.createElement("button");
+      play.className = "srow";
+      play.style.flex = "1";
+      play.style.minWidth = "0";
+      play.setAttribute("aria-label", "Putar " + it.name + " oleh " + it.artist);
+      if (it.cover) { const im = document.createElement("img"); im.src = it.cover; im.alt = ""; im.loading = "lazy"; play.appendChild(im); }
+      const st = document.createElement("div");
+      st.className = "st";
+      const b = document.createElement("b"); b.textContent = it.name;
+      const sp = document.createElement("span"); sp.textContent = it.artist;
+      st.appendChild(b); st.appendChild(sp); play.appendChild(st);
+      play.onclick = () => playItem(it);
+      const more = document.createElement("button");
+      more.className = "more";
+      more.textContent = "⋯";
+      more.setAttribute("aria-label", "Pilihan untuk " + it.name);
+      more.onclick = () => openSheet(it);
+      row.appendChild(play); row.appendChild(more);
+      box.appendChild(row);
+    }
+  } catch (e) {
+    if (my !== searchSeq) return;
+    box.innerHTML = "";
+    const p = document.createElement("p"); p.className = "hint"; p.textContent = e && e.message ? e.message : "Pencarian gagal."; box.appendChild(p);
+  }
+}
+function initSearch() {
+  let t = null;
+  $("searchForm").addEventListener("submit", (e) => { e.preventDefault(); clearTimeout(t); runSearch($("searchInput").value); $("searchInput").blur(); });
+  $("searchInput").addEventListener("input", () => { clearTimeout(t); t = setTimeout(() => runSearch($("searchInput").value), 500); });
+}
+initSearch();
 
 let diagTimer = null;
 function initDiag() {
