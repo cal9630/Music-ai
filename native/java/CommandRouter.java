@@ -49,6 +49,19 @@ public class CommandRouter {
     private static final Pattern X_SEEK = Pattern.compile("\\b(maju|mundur|majukan|mundurkan)\\b");
     private static final Pattern X_LIKE = Pattern.compile("\\b(suka|like|simpan|favorit)\\b");
     private static final Pattern X_NOT_LIKE = Pattern.compile("\\b(tidak|gak|nggak|ga|jangan|hapus|batal|unlike)\\b");
+    private static final Pattern MOOD_PREFIX = Pattern.compile(
+            "^(?:putar|setel|mainkan|play)\\s+(?:lagu\\s+|musik\\s+)?(?:yang\\s+|untuk\\s+|buat\\s+|suasana\\s+)(.+)$");
+    private static final String[][] MOODS = {
+        {"santai|rileks|relax|chill|tenang|menenangkan", "chill relax acoustic", "santai"},
+        {"semangat|olahraga|gym|workout|lari|joging", "workout energy", "semangat"},
+        {"fokus|belajar|kerja|konsentrasi", "focus lofi instrumental", "fokus"},
+        {"sedih|galau|patah hati", "sad heartbreak songs", "sedih"},
+        {"tidur|pengantar tidur", "sleep calm piano", "tidur"},
+        {"pesta|dance|joget", "party dance hits", "pesta"},
+        {"romantis|cinta", "romantic love songs", "romantis"},
+        {"perjalanan|mengemudi|road trip", "road trip driving", "perjalanan"},
+        {"bahagia|ceria|gembira", "happy feel good", "ceria"},
+    };
     private static final Pattern B_VOLUME = Pattern.compile("volume\\s+(\\d{1,3})");
 
     // Alamat halaman web; Worker AI hanya menerima permintaan dari origin ini.
@@ -215,6 +228,16 @@ public class CommandRouter {
 
         String extra = extras(text);
         if (extra != null) return extra;
+
+        Matcher mm = MOOD_PREFIX.matcher(text);
+        if (mm.find() && mm.group(1).split("\\s+").length <= 4) {
+            for (String[] md : MOODS) {
+                if (Pattern.compile("\\b(" + md[0] + ")\\b").matcher(mm.group(1)).find()) {
+                    api.playQuery(md[1]);
+                    return "Suasana " + md[2];
+                }
+            }
+        }
 
         // Naik atau turun volume lewat suara, tanpa AI
         if (!B_PLAY.matcher(text).find() && !text.matches(".*\\d.*")
