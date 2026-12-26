@@ -27,5 +27,15 @@ service = (
 if ".VoiceService" not in s:
     s = s.replace("</application>", service + "    </application>", 1)
 
+tile = (
+    '        <service android:name=".CalTileService" android:label="Cal Bicara" '
+    'android:icon="@drawable/ic_tile" android:exported="true" '
+    'android:permission="android.permission.BIND_QUICK_SETTINGS_TILE">\n'
+    '            <intent-filter><action android:name="android.service.quicksettings.action.QS_TILE" /></intent-filter>\n'
+    '        </service>\n'
+)
+if ".CalTileService" not in s:
+    s = s.replace("</application>", tile + "    </application>", 1)
+
 open(path, "w", encoding="utf-8").write(s)
 print("Manifest patched")

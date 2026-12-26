@@ -63,6 +63,7 @@ public class VoiceService extends Service {
     public static volatile boolean running = false;
 
     static final String ACTION_STOP = "com.cal9630.musiksuara.STOP_VOICE";
+    static final String ACTION_LISTEN = "com.cal9630.musiksuara.LISTEN_NOW";
     private static final String CHANNEL = "voice_listen";
     private static final int NOTIF_ID = 4711;
     private static final long AWAKE_MS = 8000L;
@@ -222,6 +223,10 @@ public class VoiceService extends Service {
             return START_NOT_STICKY;
         }
 
+        if (intent != null && ACTION_LISTEN.equals(intent.getAction()) && state == ST_WAKE) {
+            forceListen = true; // tombol "Bicara": langsung dengarkan perintah
+            return START_NOT_STICKY;
+        }
         if (state != ST_STOPPED) return START_NOT_STICKY; // sudah berjalan: cukup perbarui konfigurasi
 
         if (wakeLock == null) {
@@ -976,12 +981,20 @@ public class VoiceService extends Service {
         PendingIntent stopPi = PendingIntent.getService(this, 1, stop,
                 PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
 
+        Intent listen = new Intent(this, VoiceService.class).setAction(ACTION_LISTEN);
+        PendingIntent listenPi = Build.VERSION.SDK_INT >= 26
+                ? PendingIntent.getForegroundService(this, 2, listen,
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT)
+                : PendingIntent.getService(this, 2, listen,
+                        PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+
         NotificationCompat.Builder b = new NotificationCompat.Builder(this, CHANNEL)
                 .setSmallIcon(android.R.drawable.ic_btn_speak_now)
                 .setContentTitle("Cal sedang mendengarkan")
                 .setContentText(text)
                 .setOngoing(true)
                 .setOnlyAlertOnce(true)
+                .addAction(0, "Bicara", listenPi)
                 .addAction(0, "Berhenti", stopPi);
 
         Intent launch = getPackageManager().getLaunchIntentForPackage(getPackageName());
