@@ -325,6 +325,9 @@
       <label class="f apk-only hidden" id="dingRow">Volume bunyi "ting" (0 = tanpa bunyi) <span class="val" id="dingVal"></span>
         <input type="range" id="dingSlider" min="0" max="100" value="70"></label>
       <button class="btn2 apk-only hidden" id="dingTest">Coba bunyi ting</button>
+      <label class="f apk-only hidden" id="pauseListenRow" style="grid-template-columns:1fr auto">Dengarkan perintah saat musik dijeda
+        <input type="checkbox" id="pauseListen" style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
+      <p class="hint apk-only hidden" id="pauseListenHint">Jeda musik lewat tombol headset, lalu langsung ucapkan perintahmu tanpa memanggil Cal, misalnya "ganti lagu" atau "naikkan volume". Cocok saat musik keras dan panggilan "Cal" tidak terdengar.</p>
       <label class="f apk-only hidden" id="headsetOnlyRow" style="grid-template-columns:1fr auto">Matikan Mode Cal bila headset dicabut
         <input type="checkbox" id="headsetOnly" style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
       <p class="hint apk-only hidden" id="headsetOnlyHint">Menghemat baterai. Cal berhenti mendengarkan setelah headset terlepas sekitar satu menit.</p>
@@ -1239,6 +1242,7 @@ async function initBackground() {
   initOnboarding();
   initDiag();
   initHeadsetOnly();
+  initPauseListen();
 
   $("bgBtn").onclick = async () => {
     try {
@@ -1716,6 +1720,22 @@ function initReport() {
 initReport();
 
 
+
+
+function initPauseListen() {
+  $("pauseListenRow").classList.remove("hidden");
+  $("pauseListenHint").classList.remove("hidden");
+  let on = true;
+  try { on = localStorage.getItem("pause_listen") !== "0"; } catch (_) { /* abaikan */ }
+  $("pauseListen").checked = on;
+  const push = (v) => { try { VoiceSvc.setPauseListen({ on: v }).catch(() => {}); } catch (_) { /* APK lama */ } };
+  push(on);
+  $("pauseListen").onchange = () => {
+    const v = $("pauseListen").checked;
+    try { localStorage.setItem("pause_listen", v ? "1" : "0"); } catch (_) { /* abaikan */ }
+    push(v);
+  };
+}
 
 function initHeadsetOnly() {
   $("headsetOnlyRow").classList.remove("hidden");

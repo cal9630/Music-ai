@@ -279,4 +279,11 @@ public class VoiceServicePlugin extends Plugin {
         prefs().edit().putBoolean("headsetOnly", Boolean.TRUE.equals(call.getBoolean("on", false))).apply();
         call.resolve();
     }
+
+    /** Saat musik dijeda lewat headset, Cal langsung mendengarkan perintah tanpa kata panggil. */
+    @PluginMethod
+    public void setPauseListen(PluginCall call) {
+        prefs().edit().putBoolean("pauseListen", Boolean.TRUE.equals(call.getBoolean("on", true))).apply();
+        call.resolve();
+    }
 }

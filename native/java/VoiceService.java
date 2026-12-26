@@ -85,6 +85,7 @@ public class VoiceService extends Service {
 
     private volatile int state = ST_STOPPED;
     private volatile boolean wakeStop = false;
+    private volatile boolean forceListen = false;
     private volatile boolean wakeFailed = false;
     private volatile boolean restartWake = false;
     private boolean scoOn = false;
@@ -345,6 +346,45 @@ public class VoiceService extends Service {
     }
 
     // ---------- Mode utama: menunggu kata pemicu ----------
+    // ---------- Dengarkan perintah saat musik dijeda lewat headset ----------
+    private long activeSince = 0, inactiveSince = 0, lastPauseListen = 0;
+
+    private final Runnable pauseWatch = new Runnable() {
+        @Override
+        public void run() {
+            if (!running) return;
+            try {
+                boolean on = getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getBoolean("pauseListen", true);
+                if (on && state == ST_WAKE) {
+                    AudioManager am = getSystemService(AudioManager.class);
+                    long now = android.os.SystemClock.elapsedRealtime();
+                    if (am.isMusicActive()) {
+                        if (activeSince == 0) activeSince = now;
+                        inactiveSince = 0;
+                    } else if (activeSince != 0 && now - activeSince >= 6000) {
+                        if (inactiveSince == 0) inactiveSince = now;
+                        // musik berhenti stabil sekitar 2 detik: dianggap dijeda pengguna
+                        if (now - inactiveSince >= 2000 && now - lastPauseListen > 8000) {
+                            lastPauseListen = now;
+                            activeSince = 0;
+                            inactiveSince = 0;
+                            forceListen = true; // keluar dari pendengar kata panggil, langsung dengarkan perintah
+                        }
+                    } else if (activeSince != 0 && now - activeSince < 6000) {
+                        activeSince = 0; // jeda sangat singkat: abaikan
+                    }
+                } else {
+                    // bukan saat menunggu kata panggil (misalnya Cal sedang menjalankan perintah): mulai dari awal
+                    activeSince = 0;
+                    inactiveSince = 0;
+                }
+            } catch (Throwable ignored) {
+            }
+            main.postDelayed(this, 600);
+        }
+    };
+    private boolean pauseWatchStarted = false;
+
     private int noHeadsetTicks = 0;
 
     private boolean headsetPresent() {
@@ -384,6 +424,10 @@ public class VoiceService extends Service {
 
     private void startWakeLoop() {
         if (!running || voskModel == null) return;
+        if (!pauseWatchStarted) {
+            pauseWatchStarted = true;
+            main.postDelayed(pauseWatch, 1000);
+        }
         if (!keepAliveStarted) {
             keepAliveStarted = true;
             main.postDelayed(keepAliveTick, 20000);
@@ -517,7 +561,7 @@ public class VoiceService extends Service {
             int peak = 0;
             float env = 0f;   // puncak suara yang mengecil perlahan, dasar penguat otomatis
             float ag = 3f;    // penguat otomatis
-            while (running && !wakeStop) {
+            while (running && !wakeStop && !forceListen) {
                 if (++tick % 40 == 0 && (btMicWanted() && !btBroken) != btWanted) {
                     restartWake = true; // pengaturan mikrofon Bluetooth berubah, mulai ulang pendengar
                     break;
@@ -597,7 +641,8 @@ public class VoiceService extends Service {
         final boolean det = detected;
         main.post(() -> {
             if (!running) return;
-            if (det) {
+            if (det || forceListen) {
+                forceListen = false;
                 startCommandListen();
             } else if (restartWake) {
                 restartWake = false;
