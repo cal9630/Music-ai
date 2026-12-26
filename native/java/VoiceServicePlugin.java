@@ -269,6 +269,7 @@ public class VoiceServicePlugin extends Plugin {
         ret.put("alive", System.currentTimeMillis() - VoiceService.loopAt < 3000);
         ret.put("status", VoiceService.micStatus);
         ret.put("gain", VoiceService.lastGain);
+        ret.put("aec", VoiceService.aecStatus);
         call.resolve(ret);
     }
 

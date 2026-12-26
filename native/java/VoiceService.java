@@ -99,6 +99,7 @@ public class VoiceService extends Service {
     static volatile String heardText = "";
     static volatile long loopAt = 0;
     static volatile int lastGain = 1;
+    static volatile String aecStatus = "belum dicek";
     private boolean legacy = false;
 
     private Thread wakeThread;
@@ -493,6 +494,16 @@ public class VoiceService extends Service {
                     android.media.audiofx.NoiseSuppressor.create(ar.getAudioSessionId());
                 if (android.media.audiofx.AutomaticGainControl.isAvailable())
                     android.media.audiofx.AutomaticGainControl.create(ar.getAudioSessionId());
+                // Peredam gema: membuang suara yang sedang diputar HP dari tangkapan mikrofon
+                aecStatus = "tidak tersedia";
+                if (android.media.audiofx.AcousticEchoCanceler.isAvailable()) {
+                    android.media.audiofx.AcousticEchoCanceler aec =
+                            android.media.audiofx.AcousticEchoCanceler.create(ar.getAudioSessionId());
+                    if (aec != null) {
+                        aec.setEnabled(true);
+                        aecStatus = aec.getEnabled() ? "aktif" : "gagal dinyalakan";
+                    }
+                }
             } catch (Throwable ignored) {
             }
             ar.startRecording();
