@@ -361,16 +361,16 @@ public class VoiceService extends Service {
                     if (am.isMusicActive()) {
                         if (activeSince == 0) activeSince = now;
                         inactiveSince = 0;
-                    } else if (activeSince != 0 && now - activeSince >= 6000) {
+                    } else if (activeSince != 0 && now - activeSince >= 3000) {
                         if (inactiveSince == 0) inactiveSince = now;
-                        // musik berhenti stabil sekitar 2 detik: dianggap dijeda pengguna
-                        if (now - inactiveSince >= 2000 && now - lastPauseListen > 8000) {
+                        // musik berhenti stabil setengah detik: dianggap tombol headset ditekan
+                        if (now - inactiveSince >= 500 && now - lastPauseListen > 4000) {
                             lastPauseListen = now;
                             activeSince = 0;
                             inactiveSince = 0;
                             forceListen = true; // keluar dari pendengar kata panggil, langsung dengarkan perintah
                         }
-                    } else if (activeSince != 0 && now - activeSince < 6000) {
+                    } else if (activeSince != 0 && now - activeSince < 3000) {
                         activeSince = 0; // jeda sangat singkat: abaikan
                     }
                 } else {
@@ -380,7 +380,7 @@ public class VoiceService extends Service {
                 }
             } catch (Throwable ignored) {
             }
-            main.postDelayed(this, 600);
+            main.postDelayed(this, 150);
         }
     };
     private boolean pauseWatchStarted = false;
