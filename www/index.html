@@ -327,6 +327,9 @@
       <button class="btn2 apk-only hidden" id="dingTest">Coba bunyi ting</button>
       <label class="f apk-only hidden" id="pauseListenRow" style="grid-template-columns:1fr auto">Perintah langsung setelah tombol headset ditekan
         <input type="checkbox" id="pauseListen" style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
+      <label class="f apk-only hidden" id="buttonOnlyRow" style="grid-template-columns:1fr auto">Mode tombol saja
+        <input type="checkbox" id="buttonOnly" style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
+      <p class="hint apk-only hidden" id="buttonOnlyHint">Cal tidak mendengarkan kata panggil sama sekali, jadi tidak aktif sendiri di keramaian dan lebih hemat baterai. Cal baru mendengar setelah kamu menekan tombol headset (saat musik jalan) atau tombol Bicara di notifikasi dan panel atas.</p>
       <p class="hint apk-only hidden" id="pauseListenHint">Tekan tombol putar atau jeda di headset. Cal langsung berbunyi ting dan mendengarkan, tanpa perlu memanggil "Cal". Ucapkan "ganti lagu", "sebelumnya", "putar ...", atau "naikkan volume". Cocok saat musik keras dan panggilan "Cal" tidak terdengar.</p>
       <label class="f apk-only hidden" id="headsetOnlyRow" style="grid-template-columns:1fr auto">Matikan Mode Cal bila headset dicabut
         <input type="checkbox" id="headsetOnly" style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
@@ -1243,6 +1246,7 @@ async function initBackground() {
   initDiag();
   initHeadsetOnly();
   initPauseListen();
+  initButtonOnly();
 
   $("bgBtn").onclick = async () => {
     try {
@@ -1733,6 +1737,21 @@ function initPauseListen() {
   $("pauseListen").onchange = () => {
     const v = $("pauseListen").checked;
     try { localStorage.setItem("pause_listen", v ? "1" : "0"); } catch (_) { /* abaikan */ }
+    push(v);
+  };
+}
+
+function initButtonOnly() {
+  $("buttonOnlyRow").classList.remove("hidden");
+  $("buttonOnlyHint").classList.remove("hidden");
+  let on = false;
+  try { on = localStorage.getItem("button_only") === "1"; } catch (_) { /* abaikan */ }
+  $("buttonOnly").checked = on;
+  const push = (v) => { try { VoiceSvc.setButtonOnly({ on: v }).catch(() => {}); } catch (_) { /* APK lama */ } };
+  push(on);
+  $("buttonOnly").onchange = () => {
+    const v = $("buttonOnly").checked;
+    try { localStorage.setItem("button_only", v ? "1" : "0"); } catch (_) { /* abaikan */ }
     push(v);
   };
 }

@@ -359,7 +359,8 @@ public class VoiceService extends Service {
         public void run() {
             if (!running) return;
             try {
-                boolean on = getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getBoolean("pauseListen", true);
+                boolean on = getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getBoolean("pauseListen", true)
+                        || getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getBoolean("buttonOnly", false);
                 if (on && state == ST_WAKE) {
                     AudioManager am = getSystemService(AudioManager.class);
                     long now = android.os.SystemClock.elapsedRealtime();
@@ -570,6 +571,13 @@ public class VoiceService extends Service {
                 if (++tick % 40 == 0 && (btMicWanted() && !btBroken) != btWanted) {
                     restartWake = true; // pengaturan mikrofon Bluetooth berubah, mulai ulang pendengar
                     break;
+                }
+                if (getSharedPreferences(SpotifyApi.PREFS, MODE_PRIVATE).getBoolean("buttonOnly", false)) {
+                    // Mode tombol saja: tidak memproses suara sama sekali, tunggu tombol ditekan
+                    micLevel = 0;
+                    loopAt = System.currentTimeMillis();
+                    try { Thread.sleep(120); } catch (InterruptedException ie) { break; }
+                    continue;
                 }
                 int n = ar.read(buf, 0, buf.length);
                 if (n < 0) throw new IllegalStateException("Mikrofon error " + n);
