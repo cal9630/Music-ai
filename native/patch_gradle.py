@@ -26,6 +26,11 @@ name = os.environ.get("VERSION_NAME", "1.1.0")
 s = re.sub(r"versionCode\s+\d+", "versionCode " + code, s, count=1)
 s = re.sub(r'versionName\s+"[^"]*"', 'versionName "' + name + '"', s, count=1)
 
+# Versi ringan memakai identitas aplikasi sendiri
+app_id = os.environ.get("APP_ID", "")
+if app_id:
+    s = re.sub(r'applicationId\s+"[^"]*"', 'applicationId "' + app_id + '"', s, count=1)
+
 # Penandatanganan rilis hanya aktif bila kunci tersedia lewat variabel lingkungan
 if "signingConfigs" not in s:
     sign = (

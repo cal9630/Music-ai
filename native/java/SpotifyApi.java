@@ -37,6 +37,21 @@ public class SpotifyApi {
         sp = appCtx.getSharedPreferences(PREFS, Context.MODE_PRIVATE);
     }
 
+    /** Versi ringan: tanpa akun Spotify, hanya mengirim tombol media ke aplikasi musik yang sedang aktif. */
+    public boolean lite() {
+        return sp.getBoolean("lite", false);
+    }
+
+    private void mediaKey(int code) {
+        try {
+            AudioManager am = (AudioManager) appCtx.getSystemService(Context.AUDIO_SERVICE);
+            long t = SystemClock.uptimeMillis();
+            am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_DOWN, code, 0));
+            am.dispatchMediaKeyEvent(new KeyEvent(t, t, KeyEvent.ACTION_UP, code, 0));
+        } catch (Exception ignored) {
+        }
+    }
+
     public String pref(String key) {
         return sp.getString(key, "");
     }
@@ -123,6 +138,7 @@ public class SpotifyApi {
     }
 
     Resp api(String method, String path, String json) throws Exception {
+        if (lite()) throw new Exception("Versi ringan hanya untuk jeda, lanjut, berikutnya, sebelumnya, dan volume.");
         String t = token();
         Resp r = request(method, "https://api.spotify.com/v1" + path, json, "application/json", t, null);
         if (r.code == 401) {
@@ -192,6 +208,10 @@ public class SpotifyApi {
     }
 
     public boolean isPlaying() {
+        if (lite()) {
+            AudioManager am = (AudioManager) appCtx.getSystemService(Context.AUDIO_SERVICE);
+            return am.isMusicActive();
+        }
         try {
             Resp r = api("GET", "/me/player", null);
             if (r.code == 200 && r.body != null && !r.body.trim().isEmpty()) {
@@ -203,20 +223,24 @@ public class SpotifyApi {
     }
 
     public void resume() throws Exception {
+        if (lite()) { mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY); return; }
         player("PUT", "/me/player/play", null);
     }
 
     public void pause() throws Exception {
+        if (lite()) { mediaKey(KeyEvent.KEYCODE_MEDIA_PAUSE); return; }
         Resp r = api("PUT", "/me/player/pause", null);
         if (r.code == 404) return; // tidak ada yang diputar: jangan membangunkan Spotify hanya untuk berhenti
         if (r.code >= 400) throw new Exception(errorMsg(r));
     }
 
     public void next() throws Exception {
+        if (lite()) { mediaKey(KeyEvent.KEYCODE_MEDIA_NEXT); return; }
         player("POST", "/me/player/next", null);
     }
 
     public void prev() throws Exception {
+        if (lite()) { mediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS); return; }
         player("POST", "/me/player/previous", null);
     }
 
@@ -348,6 +372,7 @@ public class SpotifyApi {
 
     /** Benar bila lagu terakhir sudah habis dan Spotify berhenti sendiri (bukan dijeda orang). */
     public boolean trackEnded() {
+        if (lite()) return false;
         try {
             Resp r = api("GET", "/me/player", null);
             if (r.code != 200 || r.body == null || r.body.trim().isEmpty()) return false;
