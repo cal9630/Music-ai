@@ -179,6 +179,7 @@ public class VoiceService extends Service {
         if (l.startsWith("tidak ada lagu")) return "Tidak ada lagu yang sedang diputar";
         if (l.contains("tidak ditemukan")) return "Lagu tidak ditemukan";
         if (l.contains("izin perpustakaan")) return "Izin perpustakaan belum ada, masuk lagi di aplikasi";
+        if (l.contains("versi ringan")) return "Versi ringan hanya bisa jeda, lanjut, berikutnya, sebelumnya, dan volume";
         if (l.startsWith("gagal")) return "Maaf, perintahnya gagal";
         return null;
     }
