@@ -3,6 +3,9 @@ name: Build APK
 on:
   workflow_dispatch:
     inputs:
+      flavor:
+        description: "full (Spotify penuh, untuk HP sendiri) atau lite (versi ringan tanpa Spotify, untuk Play Store)"
+        default: "full"
       vosk:
         description: "Versi Vosk (0.3.47 stabil untuk HP sendiri, 0.3.75 untuk Play Store)"
         default: "0.3.47"
@@ -35,7 +38,17 @@ jobs:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.1.0"
           VOSK_VERSION: ${{ inputs.vosk || '0.3.47' }}
+          APP_ID: ${{ inputs.flavor == 'lite' && 'com.cal9630.calwave.lite' || '' }}
         run: |
+          if [ "${{ inputs.flavor }}" = "lite" ]; then
+            python3 - <<'PY'
+          import json
+          c = json.load(open("capacitor.config.json"))
+          c["appName"] = "Cal Wave Lite"
+          c["server"]["url"] = "https://cal9630.github.io/Music-ai/lite.html"
+          json.dump(c, open("capacitor.config.json", "w"), indent=2)
+          PY
+          fi
           npx cap add android
           bash native/apply.sh
           npx cap sync android
@@ -80,11 +93,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp android/app/build/outputs/apk/debug/app-debug.apk musik-suara.apk
-          gh release delete latest-apk --yes --cleanup-tag || true
-          gh release create latest-apk musik-suara.apk \
+          if [ "${{ inputs.flavor }}" = "lite" ]; then TAG=latest-lite; ASSET=cal-wave-lite.apk; TITLE="Cal Wave Lite (APK terbaru)"; else TAG=latest-apk; ASSET=musik-suara.apk; TITLE="Musik Suara (APK terbaru)"; fi
+          cp android/app/build/outputs/apk/debug/app-debug.apk "$ASSET"
+          gh release delete "$TAG" --yes --cleanup-tag || true
+          gh release create "$TAG" "$ASSET" \
             --target "$GITHUB_SHA" \
-            --title "Musik Suara (APK terbaru)" \
+            --title "$TITLE" \
             --notes "APK debug, dibangun otomatis oleh GitHub Actions." \
             --prerelease
 

@@ -68,6 +68,7 @@ public class VoiceServicePlugin extends Plugin {
                 .putString("aiUrl", call.getString("aiUrl", ""))
                 .putString("lang", call.getString("lang", "id-ID"))
                 .putString("wakeWord", call.getString("wakeWord", "cal"))
+                .putBoolean("lite", Boolean.TRUE.equals(call.getBoolean("lite", false)))
                 .apply();
         try {
             ContextCompat.startForegroundService(ctx, new Intent(ctx, VoiceService.class));
