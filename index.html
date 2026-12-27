@@ -45,6 +45,7 @@
   .brand small { font-weight:400; font-size:.85rem; color:var(--muted); margin-left:8px; letter-spacing:0; }
   #logoutBtn { background:none; color:var(--muted); font-size:.9rem; padding:8px 4px; }
 
+  body.btn-only .wake-only { display:none !important; }
   .card { background:var(--panel); border:1px solid var(--line); border-radius:22px; padding:18px; }
   #loginView { margin-top:20vh; text-align:center; }
   #loginView p { color:var(--muted); line-height:1.5; }
@@ -373,9 +374,9 @@
         <input type="checkbox" id="speakOn" checked style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
       <p class="hint">Hanya untuk kesalahan dan konfirmasi seperti timer. Saat memutar lagu Cal tidak bicara.</p>
       <p class="hint" id="devInfo">Mendeteksi perangkat...</p>
-      <label class="f">Kepekaan Cal terhadap suaramu <span class="val" id="gainVal"></span>
+      <label class="f wake-only">Kepekaan Cal terhadap suaramu <span class="val" id="gainVal"></span>
         <input type="range" id="gainSlider" min="1" max="6" step="1" value="3"></label>
-      <div id="btMicRow" class="hidden">
+      <div id="btMicRow" class="hidden wake-only">
         <label class="f" style="display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px">Pakai mikrofon headset Bluetooth
           <input type="checkbox" id="btMicOn" style="grid-column:auto;width:22px;height:22px;accent-color:var(--signal)"></label>
         <p class="hint" id="micStat"></p>
@@ -1259,6 +1260,7 @@ async function initBackground() {
         await startBackground();
         setBgUI(true);
         log('🎧 Mode latar belakang aktif. Ucapkan "' + ($("wakeInput").value || "cal") + '" lalu perintahmu');
+        startShuffleIfIdle();
       }
     } catch (e) {
       log("⚠ " + (e && e.message ? e.message : e));
@@ -1271,6 +1273,21 @@ async function initBackground() {
       try { setBgUI(!!(await VoiceSvc.status()).running); } catch (_) {}
     }
   });
+}
+
+// Saat Mode Cal dinyalakan dan belum ada musik, langsung putar musik acak
+async function startShuffleIfIdle() {
+  try {
+    const st = await api("GET", "/me/player").catch(() => null);
+    if (st && st.is_playing) return;
+    await ensureDevice();
+    await player("PUT", "/me/player/shuffle?state=true").catch(() => {});
+    if (st && st.context) await actions.resume();
+    else await actions.trending("top");
+    refreshSoon();
+  } catch (e) {
+    log("⚠ " + (e && e.message ? e.message : e));
+  }
 }
 
 // ---------- Volume ----------
@@ -1747,11 +1764,13 @@ function initButtonOnly() {
   let on = false;
   try { on = localStorage.getItem("button_only") === "1"; } catch (_) { /* abaikan */ }
   $("buttonOnly").checked = on;
+  document.body.classList.toggle("btn-only", on);
   const push = (v) => { try { VoiceSvc.setButtonOnly({ on: v }).catch(() => {}); } catch (_) { /* APK lama */ } };
   push(on);
   $("buttonOnly").onchange = () => {
     const v = $("buttonOnly").checked;
     try { localStorage.setItem("button_only", v ? "1" : "0"); } catch (_) { /* abaikan */ }
+    document.body.classList.toggle("btn-only", v);
     push(v);
   };
 }
