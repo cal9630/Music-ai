@@ -37,7 +37,7 @@ jobs:
         env:
           VERSION_CODE: ${{ github.run_number }}
           VERSION_NAME: "1.1.0"
-          VOSK_VERSION: ${{ inputs.vosk || '0.3.47' }}
+          VOSK_VERSION: ${{ inputs.vosk || (inputs.flavor == 'lite' && '0.3.75' || '0.3.47') }}
           APP_ID: ${{ inputs.flavor == 'lite' && 'com.cal9630.calwave.lite' || '' }}
         run: |
           if [ "${{ inputs.flavor }}" = "lite" ]; then
