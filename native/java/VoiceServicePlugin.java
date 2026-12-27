@@ -286,4 +286,11 @@ public class VoiceServicePlugin extends Plugin {
         prefs().edit().putBoolean("pauseListen", Boolean.TRUE.equals(call.getBoolean("on", true))).apply();
         call.resolve();
     }
+
+    /** Mode tombol saja: mikrofon tidak mendengarkan kata panggil, hanya setelah tombol ditekan. */
+    @PluginMethod
+    public void setButtonOnly(PluginCall call) {
+        prefs().edit().putBoolean("buttonOnly", Boolean.TRUE.equals(call.getBoolean("on", false))).apply();
+        call.resolve();
+    }
 }
