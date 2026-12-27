@@ -10,9 +10,9 @@ import org.json.JSONObject;
 public class CommandRouter {
     private static final Pattern P_PAUSE = Pattern.compile(
             "^(?!.*\\b(putar|play|menit|jam|detik|timer)\\b)(?:\\S+\\s+){0,3}?\\b(pause|stop|jeda|jedakan|berhenti|hentikan|diam)\\b(?:\\s+\\S+){0,3}$|^matikan (musik|lagu)$");
-    private static final Pattern P_NEXT = Pattern.compile("^(next|skip|ganti|selanjutnya|berikutnya)$");
-    private static final Pattern P_PREV = Pattern.compile("^(previous|back|sebelumnya|kembali|balik)$");
-    private static final Pattern P_RESUME = Pattern.compile("^(play|putar|lanjut|lanjutkan|mulai|resume)$");
+    private static final Pattern P_NEXT = Pattern.compile("^(?:(?:tolong|coba)\\s+)?(?:(?:lagu|musik|track|song)\\s+)?(?:next|skip|ganti|selanjutnya|berikutnya|lain|lompat|lewati)(?:\\s+(?:lagu|musik|track|song))?(?:\\s+(?:ini|lain|berikutnya|selanjutnya))?(?:\\s+(?:ya|dong|aja|saja|deh))?$");
+    private static final Pattern P_PREV = Pattern.compile("^(?:(?:tolong|coba)\\s+)?(?:(?:kembali|balik|mundur)\\s+ke\\s+)?(?:(?:lagu|musik|track|song)\\s+)?(?:previous|back|sebelumnya|kembali|balik|mundur|tadi)(?:\\s+(?:lagu|musik|track|song|tadi|sebelumnya))?(?:\\s+(?:ya|dong|aja|saja|deh))?$");
+    private static final Pattern P_RESUME = Pattern.compile("^(?:(?:tolong|coba)\\s+)?(?:play|putar|lanjut|lanjutkan|mulai|resume|mainkan|nyalakan)(?:\\s+(?:lagi|musik|lagunya|lagu|music|ya|dong|aja|saja|deh))*$");
 
     private static final Pattern B_PLAY = Pattern.compile("^(?:putar|play|setel|mainkan|pasang)\\s+(.+)");
     private static final Pattern B_QUEUE = Pattern.compile("^(?:antri|antre|queue|add)\\s+(.+)");
