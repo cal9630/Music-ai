@@ -39,3 +39,11 @@ Urutan yang aman. Centang satu per satu.
 - [ ] Lirik: ganti penyedia berlisensi atau biarkan mati secara bawaan (sudah).
 - [ ] Merek: cek "Cal Wave" di pdki-indonesia.dgip.go.id.
 - [ ] Uji satu hari penuh dengan headset (baterai, layar mati, Bluetooth).
+
+
+## Jalur Lite (yang dikirim ke Play Store)
+- Versi penuh (Spotify) hanya untuk pemilik dan sampai 5 pengguna terdaftar, jadi bukan untuk Play Store umum.
+- Yang diajukan: Cal Wave Lite (com.cal9630.calwave.lite), dibangun lewat Actions dengan flavor `lite` (Vosk 0.3.75, lolos 16 KB).
+- Teks toko: lihat STORE_LISTING_LITE.md.
+- Formulir Foreground Service di Play Console: jenis mikrofon, alasan "pengguna menyalakan Mode Cal untuk mendengarkan perintah suara".
+- Uji dulu di HP: Vosk 0.3.75 belum teruji (di versi penuh sempat bermasalah), jadi tes Lite dengan Mode tombol saja dan dengan kata panggil.
